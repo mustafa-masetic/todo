@@ -102,6 +102,8 @@ pnpm test:e2e
 
 Useful variants are `pnpm test:e2e:headed`, `pnpm test:e2e:ui`, and `pnpm test:e2e:install`.
 
+Screenshots of the seeded screens in light, dark, desktop, and mobile widths are in `docs/screenshots/`.
+
 ## Deployment note
 
 `.github/workflows/`, the Dockerfiles, and `infra/` intentionally remain unchanged in this rebuild. They still contain assumptions from the previous application and must be updated before this branch is merged or deployed.

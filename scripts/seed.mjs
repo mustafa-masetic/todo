@@ -121,7 +121,7 @@ await createIssue(
 const reviewIssue = await createIssue(
   "Polish board drag and drop",
   review,
-  "Check the interaction in both themes.\n\n- [x] Drag between columns\n- [ ] Check keyboard movement"
+  "Check the interaction in both themes.\n\n- [x] Drag between columns\n- [ ] Check mouse-free movement"
 );
 
 const doneIssue = await createIssue("Close the first task", review, "A small completed piece of work.");
@@ -131,7 +131,7 @@ await postCommand(
   makeCommand("comment.add", {
     commentId: ulid(),
     issueId: reviewIssue.id,
-    bodyMd: "This is ready for a final look. The keyboard path matters as much as the pointer path."
+    bodyMd: "This is ready for a final look. The mouse-free path matters as much as the pointer path."
   }),
   cookie
 );
