@@ -1,4 +1,10 @@
-const checklistLinePattern = /^(\s*[-*+]\s+\[)([ xX])(\]\s*)(.*)$/;
+const checklistLinePattern = /^((?:\s*>\s*)*\s*(?:[-*+]|\d+[.)])\s+\[)([ xX])(\]\s*)(.*)$/;
+const fenceLinePattern = /^\s{0,3}(`{3,}|~{3,})/;
+
+function fenceCharacter(line: string): "`" | "~" | null {
+  const marker = fenceLinePattern.exec(line)?.[1]?.[0];
+  return marker === "`" || marker === "~" ? marker : null;
+}
 
 export interface ChecklistItem {
   index: number;
@@ -11,9 +17,20 @@ export function checklistItems(bodyMd: string): ChecklistItem[] {
   const items: ChecklistItem[] = [];
   const lines = bodyMd.split("\n");
 
+  let openFence: "`" | "~" | null = null;
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
     const line = lines[lineIndex];
     if (line === undefined) continue;
+    const fence = fenceCharacter(line);
+    if (openFence) {
+      if (fence === openFence) openFence = null;
+      continue;
+    }
+    if (fence) {
+      openFence = fence;
+      continue;
+    }
+
     const match = checklistLinePattern.exec(line);
     if (!match) continue;
 

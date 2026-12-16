@@ -419,9 +419,9 @@ export function decide(state: DomainState, input: unknown, actor: ActorContext):
       const sourceState = stateById(state, context.issue.stateId);
       if (!sourceState) return error("not_found", "The issue's current state no longer exists.");
 
-      const changesWorkflowCategory = targetState.id !== sourceState.id;
+      const changesWorkflowState = targetState.id !== sourceState.id;
       if (
-        changesWorkflowCategory &&
+        changesWorkflowState &&
         (targetState.category === "done" || targetState.category === "canceled") &&
         (sourceState.category !== "review" || !canMoveOutOfReview(actor, context.project.id))
       ) {
@@ -448,7 +448,10 @@ export function decide(state: DomainState, input: unknown, actor: ActorContext):
             toStateName: targetState.name,
             rank: command.payload.rank,
             version: nextVersion,
-            text: `moved it from ${sourceState.name} to ${targetState.name}`
+            text:
+              targetState.id === sourceState.id
+                ? `reordered it in ${targetState.name}`
+                : `moved it from ${sourceState.name} to ${targetState.name}`
           })
         ]
       };

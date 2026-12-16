@@ -117,7 +117,6 @@ a:hover {
 .count,
 .checklist-progress,
 .count-row,
-.drag-hint,
 time {
   font-family: "JetBrains Mono", ui-monospace, monospace;
   font-size: 12.5px;
@@ -1052,13 +1051,12 @@ input[aria-invalid="true"] {
   text-decoration: none;
 }
 
-.drag-hint {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
+.card-move-select {
+  width: 100%;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+  touch-action: auto;
 }
 
 .column-over {
@@ -1114,10 +1112,6 @@ input[aria-invalid="true"] {
     grid-template-columns: 1fr;
   }
 
-  .issue-side-panel {
-    order: -1;
-  }
-
   .issue-main-card,
   .comments-card,
   .history-card {
@@ -1142,9 +1136,8 @@ input[aria-invalid="true"] {
   *,
   *::before,
   *::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
+    transition: none !important;
+    animation: none !important;
     scroll-behavior: auto !important;
   }
 }

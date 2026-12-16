@@ -1,3 +1,4 @@
+import DatabaseConstructor from "better-sqlite3";
 import bcrypt from "bcryptjs";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -88,6 +89,50 @@ afterEach(async () => {
   rmSync(directory, { recursive: true, force: true });
 });
 
+describe("migration 001", () => {
+  it("drops every legacy application table before creating the new schema", () => {
+    const legacyDirectory = mkdtempSync(join(tmpdir(), "veritygate-legacy-"));
+    const databasePath = join(legacyDirectory, "legacy.db");
+    const legacy = new DatabaseConstructor(databasePath);
+    legacy.exec(`
+      CREATE TABLE users (id TEXT);
+      CREATE TABLE spaces (id TEXT);
+      CREATE TABLE space_members (id TEXT);
+      CREATE TABLE space_invites (id TEXT);
+      CREATE TABLE todos (id TEXT);
+      CREATE TABLE task_subtasks (id TEXT);
+      CREATE TABLE task_comments (id TEXT);
+      CREATE TABLE task_attachments (id TEXT);
+    `);
+    legacy.close();
+
+    const migrated = createApp({ databasePath, clientDist: join(legacyDirectory, "no-client") });
+    const tableNames = new Set(
+      (migrated.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string }>).map(
+        (row) => row.name
+      )
+    );
+    migrated.db.close();
+
+    for (const legacyTable of [
+      "users",
+      "spaces",
+      "space_members",
+      "space_invites",
+      "todos",
+      "task_subtasks",
+      "task_comments",
+      "task_attachments"
+    ]) {
+      if (legacyTable === "users") expect(tableNames.has("users")).toBe(true);
+      else expect(tableNames.has(legacyTable)).toBe(false);
+    }
+    expect(tableNames.has("actors")).toBe(true);
+    expect(tableNames.has("changes")).toBe(true);
+    rmSync(legacyDirectory, { recursive: true, force: true });
+  });
+});
+
 describe("authentication API", () => {
   it("has no registration route", async () => {
     const result = await api("/api/auth/register", {
@@ -125,6 +170,22 @@ describe("authentication API", () => {
     const cookie = await login();
     expect((await api("/api/auth/logout", { method: "POST", body: "{}" }, cookie)).status).toBe(200);
     expect((await api("/api/me", {}, cookie)).status).toBe(401);
+  });
+
+  it("rate limits repeated password failures", async () => {
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const result = await api("/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email: OWNER_EMAIL, password: `wrong ${attempt}` })
+      });
+      expect(result.status).toBe(401);
+    }
+
+    const limited = await api("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email: OWNER_EMAIL, password: OWNER_PASSWORD })
+    });
+    expect(limited.status).toBe(429);
   });
 });
 

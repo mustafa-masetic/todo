@@ -17,6 +17,18 @@ test.describe("kanban board", () => {
     await expect(page.getByTestId("board-column-backlog").getByTestId(`board-card-${issueKey}`)).toHaveCount(0);
   });
 
+  test("moves a card between columns with the card status control", async ({ page }) => {
+    const setup = await signInAndCreateProject(page, "K");
+    const issueKey = `${setup.key}-1`;
+    await setup.issues.quickAdd(`Keyboard move ${issueKey}`, "Backlog");
+    await setup.issues.expectIssue(issueKey, `Keyboard move ${issueKey}`);
+
+    const board = new BoardPage(page);
+    await board.goto(setup.key);
+    await page.getByTestId(`board-card-status-${issueKey}`).selectOption({ label: "Todo" });
+    await board.expectCardInColumn(issueKey, "Todo");
+  });
+
   test("drags a card within a column to reorder it", async ({ page }) => {
     const setup = await signInAndCreateProject(page, "R");
     const firstKey = `${setup.key}-1`;

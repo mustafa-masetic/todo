@@ -1,156 +1,107 @@
-# Todo App (React + TypeScript + SQLite)
+# VerityGate tasks
 
-Modern full-stack todo app using:
-- React + TypeScript + Vite
-- Mantine UI (modern component library)
-- Express API
-- SQLite (via `better-sqlite3`)
-- JWT auth with user accounts
-- Collaborative spaces, members, and invites
-- User profile fields: first name, last name, gender, email
-- App navigation: Home, Spaces, Tasks
+A personal project and issue tracker built as a pnpm workspace:
+
+- `packages/domain`: pure TypeScript domain rules, command schemas, workflow categories, permissions, and `decide`.
+- `server`: Express, SQLite (`better-sqlite3`), sessions, migrations, command application, and read queries.
+- `client`: React, Vite, TanStack Query, React Router, plain CSS VerityGate design system, markdown, checklists, and a kanban board.
+
+Registration is closed. Humans and agents are actors; every domain write goes through `POST /api/commands` and is recorded in the append-only `changes` table with its author.
 
 ## Quick start
 
-1. Install dependencies:
+Install dependencies:
 
 ```bash
 pnpm install
 ```
 
-2. Run both frontend and backend:
+Create the first owner. The password must come from `OWNER_PASSWORD` or standard input, never a command-line argument:
+
+```bash
+OWNER_PASSWORD='choose a long password' pnpm --filter server setup:owner --email owner@example.com --name "Owner"
+```
+
+On Windows PowerShell, set the variable in the current shell first:
+
+```powershell
+$env:OWNER_PASSWORD = 'choose a long password'
+pnpm --filter server setup:owner --email owner@example.com --name "Owner"
+```
+
+Run the client and server development servers:
 
 ```bash
 pnpm dev
 ```
 
-Optional: set a JWT secret before starting the server:
+Open `http://127.0.0.1:5173`. The Vite server proxies API requests to `http://127.0.0.1:4000`.
+
+The server stores its SQLite database in `server/data/veritygate.db` by default. Set `DATABASE_PATH` to use another file.
+
+## Production-style local run
 
 ```bash
-export JWT_SECRET="replace-with-a-strong-secret"
+pnpm build
+DATABASE_PATH=/path/to/veritygate.db PORT=4000 node server/dist/index.js
 ```
 
-3. Open:
-- Frontend: http://localhost:5173
-- API: http://localhost:4000/api/spaces
+The compiled server serves both the API and `client/dist`.
 
-## Collaboration features
+## Owner setup inside the production container
 
-- Create spaces
-- Invite users to spaces by email (owner only)
-- Accept invites from invited account
-- View members in each space
-- Manage todos per space
-- Edit profile from profile dropdown menu
-- Theme chooser in top navigation
-- Account pages:
-  - `/account/profile`
-  - `/account/settings`
-- Tasks page:
-  - `/tasks` loads all tasks by default
-  - Space dropdown filter
-  - Search activates at 3+ characters
-  - 10 items per page with pagination
-- Space management page:
-  - `/spaces` shows all spaces
-  - `/spaces/:spaceSlug/:spaceId` for members, invites, and tasks
-
-## Scripts
-
-- `pnpm dev` - run client and server together
-- `pnpm build` - build both apps
-- `pnpm start` - run compiled server
-- `pnpm openai:query "Hello"` - run a simple OpenAI prompt from the terminal
-- `pnpm openai:playwright "Open example.com and tell me the title"` - run an OpenAI prompt through a local Playwright MCP server
-- `pnpm test:e2e` - run Playwright tests
-- `pnpm test:e2e:headed` - run Playwright in headed mode
-- `pnpm test:e2e:ui` - run Playwright UI mode
-- `pnpm test:e2e:install` - install Playwright browsers
-
-## OpenAI example
-
-Set your API key:
+The existing deployment files are unchanged. Once they have been updated for this workspace and a server container is running, owner creation is the same command inside that container. For example, with the password supplied on standard input rather than in shell history:
 
 ```bash
-export OPENAI_API_KEY="your_api_key_here"
+printf '%s' "$OWNER_PASSWORD" | docker compose exec -T todo-server node scripts/setup-owner.mjs --email owner@example.com --name "Owner"
 ```
 
-Run a simple prompt:
+The command refuses to create a second global owner.
+
+## Seed data
+
+The seed uses only the public command API and creates a `DEMO` project unless it already exists:
 
 ```bash
-pnpm openai:query "Write one short sentence about productive task management."
+SEED_API_BASE_URL=http://127.0.0.1:4000 \
+SEED_EMAIL=owner@example.com \
+SEED_PASSWORD='the owner password' \
+pnpm seed:data
 ```
 
-Run a prompt with a local Playwright MCP server:
+`E2E_OWNER_EMAIL` and `E2E_OWNER_PASSWORD` are also accepted as fallbacks.
+
+## Verification and tests
+
+Run everything from scratch with one command:
 
 ```bash
-export PLAYWRIGHT_MCP_URL="http://localhost:8931/mcp"
-pnpm openai:playwright "Open https://example.com and tell me the page title."
+pnpm verify
 ```
 
-This script acts as the MCP client locally. It connects to your local Playwright MCP server, exposes the discovered MCP tools to OpenAI as function tools, executes tool calls on your machine, and sends the tool results back to the model.
+This performs a frozen-lockfile install, typecheck, lint, domain tests in Node and browser mode, API integration tests, build, owner setup against a fresh temporary database, seeding, app startup, Playwright on desktop Chrome and Pixel 7 emulation, and shutdown.
 
-## E2E tests
-
-- Playwright config: `playwright.config.ts`
-- Tests directory: `Test/`
-- Test id attribute: `data-test-id`
-
-Run locally (starts app via `pnpm dev` automatically):
+Individual suites:
 
 ```bash
-PLAYWRIGHT_BASE_URL=http://127.0.0.1:5173 pnpm test:e2e
+pnpm test:domain:node
+pnpm test:domain:browser
+pnpm test:api
+pnpm typecheck
+pnpm lint
 ```
 
-Run against deployed environment (no local dev server):
+To run Playwright manually, start the app and provide the base URL and owner credentials:
 
 ```bash
-PLAYWRIGHT_BASE_URL=http://217.160.34.25:8081 pnpm test:e2e
+PLAYWRIGHT_BASE_URL=http://127.0.0.1:5173 \
+E2E_OWNER_EMAIL=owner@example.com \
+E2E_OWNER_PASSWORD='the owner password' \
+pnpm test:e2e
 ```
 
-Optional env vars for login-based tests:
+Useful variants are `pnpm test:e2e:headed`, `pnpm test:e2e:ui`, and `pnpm test:e2e:install`.
 
-- `E2E_EMAIL`
-- `E2E_PASSWORD`
+## Deployment note
 
-## CI/CD staging -> production
-
-This repo includes a GitHub Actions pipeline at `.github/workflows/deploy.yml`:
-
-1. Build and push images to GHCR (`todo-server`, `todo-client`) tagged by commit SHA.
-2. Deploy the same tag to staging (`todo-staging`) on port `8081`.
-3. Seed staging data by running `pnpm run seed:data` against staging API.
-4. Run smoke tests against staging (`/` and `/api/spaces`).
-5. Run Playwright E2E tests against staging.
-6. Deploy the same validated tag to production (`todo-prod`) on port `8080`.
-7. Publish a combined GitHub Pages site:
-   - homepage at `/`
-   - latest Playwright HTML report at `/playwright-report/latest/`
-
-Deploy compose template: `infra/deploy/docker-compose.deploy.yml`.
-
-Required GitHub repository secrets:
-
-- `VPS_HOST`
-- `VPS_USER`
-- `VPS_SSH_KEY`
-- `GHCR_READ_TOKEN`
-- `STAGING_JWT_SECRET`
-- `PROD_JWT_SECRET`
-
-Optional secrets for login-based Playwright tests:
-
-- `E2E_EMAIL`
-- `E2E_PASSWORD`
-
-## Playwright report on GitHub Pages
-
-The deploy workflow publishes a combined GitHub Pages site:
-
-- project landing page at `/`
-- latest Playwright HTML report at `/playwright-report/latest/`
-
-One-time setup in repository settings:
-
-1. `Settings -> Pages`
-2. Under "Build and deployment", set source to `GitHub Actions`
+`.github/workflows/`, the Dockerfiles, and `infra/` intentionally remain unchanged in this rebuild. They still contain assumptions from the previous application and must be updated before this branch is merged or deployed.

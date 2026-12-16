@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { canCreateProjects } from "@veritygate/domain";
+import { canCreateProjects, projectCreatePayloadSchema } from "@veritygate/domain";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ulid } from "ulid";
@@ -33,7 +33,7 @@ export function ProjectsPage() {
 
   if (!me.data) return null;
   const projects = projectsQuery.data ?? [];
-  const keyValid = /^[A-Z]{2,5}$/.test(key);
+  const keyValid = projectCreatePayloadSchema.shape.key.safeParse(key).success;
 
   function updateName(value: string) {
     setName(value);

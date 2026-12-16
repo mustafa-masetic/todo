@@ -80,7 +80,11 @@ try {
   runPnpm(["typecheck"]);
   runPnpm(["lint"]);
   runPnpm(["--filter", "@veritygate/domain", "test:node"]);
-  runPnpm(["exec", "playwright", "install", "chromium"]);
+  runPnpm(
+    process.platform === "linux"
+      ? ["exec", "playwright", "install", "--with-deps", "chromium"]
+      : ["exec", "playwright", "install", "chromium"]
+  );
   runPnpm(["--filter", "@veritygate/domain", "test:browser"]);
   runPnpm(["--filter", "server", "test"]);
   runPnpm(["build"]);

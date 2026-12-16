@@ -1,6 +1,7 @@
 import DatabaseConstructor from "better-sqlite3";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   type Actor,
   type ActorContext,
@@ -27,7 +28,7 @@ export interface UserAccount {
 export function databasePathFromEnv(): string {
   const configured = process.env.DATABASE_PATH;
   if (configured) return resolve(configured);
-  return resolve(process.cwd(), "data", "veritygate.db");
+  return fileURLToPath(new URL("../data/veritygate.db", import.meta.url));
 }
 
 export function openDatabase(databasePath = databasePathFromEnv()): SqliteDatabase {

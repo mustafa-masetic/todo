@@ -233,6 +233,39 @@ describe("decide issue commands", () => {
     expect(failure(result).code).toBe("validation");
   });
 
+  it.each([
+    [
+      "project.create",
+      { projectId: id(40), stateIds: [id(41), id(42), id(43), id(44)], key: "NEW", name: "New project" }
+    ],
+    ["workflowState.create", { stateId: "bad", projectId: project.id, name: "Hold", category: "backlog", position: 6 }],
+    ["membership.set", { actorId: "bad", scope: project.id, role: "agent" }],
+    ["user.setTheme", { theme: "blue" }],
+    ["issue.create", { issueId: "bad", projectId: project.id, stateId: states[1]!.id, title: "Invalid" }],
+    ["issue.rename", { issueId: issue.id, title: "" }],
+    ["issue.editBody", { issueId: "bad", bodyMd: "edited" }],
+    ["issue.toggleChecklistItem", { issueId: issue.id, itemIndex: -1 }],
+    ["issue.move", { issueId: issue.id, stateId: states[3]!.id, rank: Number.POSITIVE_INFINITY }],
+    ["issue.assign", { issueId: issue.id, assigneeActorId: "bad" }],
+    ["issue.delete", { issueId: "bad" }],
+    ["comment.add", { commentId: id(60), issueId: issue.id, bodyMd: "   " }]
+  ] as const)("validates the payload shape of %s", (type, payload) => {
+    const result = decide(domainState(), command(type, payload), actorFor("owner"));
+    expect(failure(result).code).toBe("validation");
+  });
+
+  it.each([
+    command("issue.rename", { issueId: issue.id, title: "Stale" }, issue.version - 1),
+    command("issue.editBody", { issueId: issue.id, bodyMd: "Stale" }, issue.version - 1),
+    command("issue.toggleChecklistItem", { issueId: issue.id, itemIndex: 0 }, issue.version - 1),
+    command("issue.move", { issueId: issue.id, stateId: states[3]!.id, rank: 2048 }, issue.version - 1),
+    command("issue.assign", { issueId: issue.id, assigneeActorId: null }, issue.version - 1),
+    command("issue.delete", { issueId: issue.id }, issue.version - 1)
+  ])("rejects stale expected versions for $type", (input) => {
+    const result = decide(domainState(), input, actorFor("member"));
+    expect(failure(result).code).toBe("conflict");
+  });
+
   it("toggles checklist items by index against the current body", () => {
     const changes = success(
       decide(
@@ -308,6 +341,16 @@ describe("checklist helpers", () => {
   it("preserves the rest of a checklist line when toggling", () => {
     const result = toggleChecklistItem("- [ ] one **bold** item\n- [ ] two", 0);
     expect(result?.bodyMd).toBe("- [x] one **bold** item\n- [ ] two");
+  });
+
+  it("ignores checklist-looking lines inside fenced code blocks", () => {
+    const body = "```md\n- [ ] example in code\n```\n- [ ] real item";
+    expect(countChecklist(body)).toEqual({ checked: 0, total: 1 });
+    expect(toggleChecklistItem(body, 0)?.bodyMd).toBe("```md\n- [ ] example in code\n```\n- [x] real item");
+  });
+
+  it("counts ordered-list and blockquote checklist items in markdown order", () => {
+    expect(countChecklist("1. [ ] ordered\n> - [x] quoted")).toEqual({ checked: 1, total: 2 });
   });
 });
 

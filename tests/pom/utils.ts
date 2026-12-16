@@ -9,6 +9,6 @@ export function ownerCredentials(): { email: string; password: string } {
 
 export function uniqueProjectKey(prefix = "T"): string {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-  const suffix = Array.from({ length: 3 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join("");
+  const suffix = Array.from({ length: 4 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join("");
   return `${prefix}${suffix}`.slice(0, 5).toUpperCase();
 }

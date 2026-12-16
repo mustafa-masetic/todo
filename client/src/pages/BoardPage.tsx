@@ -1,6 +1,5 @@
 import {
   DndContext,
-  KeyboardSensor,
   PointerSensor,
   closestCorners,
   useDroppable,
@@ -8,7 +7,7 @@ import {
   useSensors,
   type DragEndEvent
 } from "@dnd-kit/core";
-import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useQuery } from "@tanstack/react-query";
 import type { WorkflowState } from "@veritygate/domain";
@@ -31,8 +30,18 @@ function rankForPosition(orderedIssues: IssueSummary[], index: number): number {
   return before.rank + (after.rank - before.rank) / 2;
 }
 
-function SortableIssueCard({ issue }: { issue: IssueSummary }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+function SortableIssueCard({
+  issue,
+  states,
+  moveDisabled,
+  onMoveToState
+}: {
+  issue: IssueSummary;
+  states: WorkflowState[];
+  moveDisabled: boolean;
+  onMoveToState: (issue: IssueSummary, stateId: string) => void;
+}) {
+  const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: issue.id,
     data: { issue }
   });
@@ -43,7 +52,6 @@ function SortableIssueCard({ issue }: { issue: IssueSummary }) {
 
   return (
     <article
-      {...attributes}
       {...listeners}
       ref={setNodeRef}
       style={style}
@@ -61,7 +69,22 @@ function SortableIssueCard({ issue }: { issue: IssueSummary }) {
       <Link to={`/issues/${issue.key}`} className="board-card-title" data-test-id={`board-card-link-${issue.key}`}>
         {issue.title}
       </Link>
-      <span className="drag-hint">Space to lift, arrows to move</span>
+      <select
+        className="card-move-select"
+        data-test-id={`board-card-status-${issue.key}`}
+        aria-label={`Move ${issue.key} to status`}
+        value={issue.stateId}
+        disabled={moveDisabled}
+        onPointerDown={(event) => event.stopPropagation()}
+        onKeyDown={(event) => event.stopPropagation()}
+        onChange={(event) => onMoveToState(issue, event.target.value)}
+      >
+        {states.map((state) => (
+          <option key={state.id} value={state.id}>
+            {state.name}
+          </option>
+        ))}
+      </select>
     </article>
   );
 }
@@ -95,10 +118,7 @@ export function BoardPage() {
   const projectQuery = useQuery({ queryKey: ["project", projectKey], queryFn: () => getProject(projectKey) });
   const issuesQuery = useQuery({ queryKey: ["issues", projectKey], queryFn: () => listIssues(projectKey) });
   const moveCommand = useDomainCommand();
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
-  );
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
   const project = projectQuery.data;
   const states = useMemo(() => [...(project?.workflowStates ?? [])].sort((a, b) => a.position - b.position), [project]);
@@ -110,6 +130,27 @@ export function BoardPage() {
   if (!me.data) return null;
   if (projectQuery.isLoading) return <div className="content-board muted">Loading board…</div>;
   if (!project) return <div className="content-board empty-state">Project not found.</div>;
+
+  function sendMove(activeIssue: IssueSummary, targetStateId: string, rank: number) {
+    if (!me.data || !project) return;
+    const command = makeCommand(
+      "issue.move",
+      { issueId: activeIssue.id, stateId: targetStateId, rank },
+      activeIssue.version
+    );
+    moveCommand.mutate({
+      command,
+      user: me.data,
+      state: domainStateFrom({ user: me.data, projects: [project], workflowStates: states, issues })
+    });
+  }
+
+  function moveIssueToState(activeIssue: IssueSummary, targetStateId: string) {
+    if (targetStateId === activeIssue.stateId) return;
+    const orderedTarget = issues.filter((issue) => issue.stateId === targetStateId && issue.id !== activeIssue.id);
+    orderedTarget.push(activeIssue);
+    sendMove(activeIssue, targetStateId, rankForPosition(orderedTarget, orderedTarget.length - 1));
+  }
 
   function onDragEnd(event: DragEndEvent) {
     if (!me.data || !project) return;
@@ -140,16 +181,7 @@ export function BoardPage() {
     }
 
     const rank = rankForPosition(orderedTarget, targetIndex);
-    const command = makeCommand(
-      "issue.move",
-      { issueId: activeIssue.id, stateId: targetStateId, rank },
-      activeIssue.version
-    );
-    moveCommand.mutate({
-      command,
-      user: me.data,
-      state: domainStateFrom({ user: me.data, projects: [project], workflowStates: states, issues })
-    });
+    sendMove(activeIssue, targetStateId, rank);
   }
 
   return (
@@ -164,7 +196,13 @@ export function BoardPage() {
               return (
                 <BoardColumn key={state.id} state={state} issues={columnIssues}>
                   {columnIssues.map((issue) => (
-                    <SortableIssueCard key={issue.id} issue={issue} />
+                    <SortableIssueCard
+                      key={issue.id}
+                      issue={issue}
+                      states={states}
+                      moveDisabled={moveCommand.isPending || issuesQuery.isFetching}
+                      onMoveToState={moveIssueToState}
+                    />
                   ))}
                 </BoardColumn>
               );
