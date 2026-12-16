@@ -26,12 +26,16 @@ export function IssueListPage() {
 
   const project = projectQuery.data;
   const states = useMemo(() => [...(project?.workflowStates ?? [])].sort((a, b) => a.position - b.position), [project]);
+  const creatableStates = useMemo(
+    () => states.filter((state) => state.category !== "done" && state.category !== "canceled"),
+    [states]
+  );
   const issues = useMemo(() => issuesQuery.data ?? [], [issuesQuery.data]);
 
   useEffect(() => {
-    const todo = states.find((state) => state.category === "todo");
-    setSelectedStateId(todo?.id ?? states[0]?.id ?? "");
-  }, [project?.id, states]);
+    const todo = creatableStates.find((state) => state.category === "todo");
+    setSelectedStateId(todo?.id ?? creatableStates[0]?.id ?? "");
+  }, [project?.id, creatableStates]);
 
   if (!me.data) return null;
 
@@ -117,7 +121,7 @@ export function IssueListPage() {
           onChange={(event) => setSelectedStateId(event.target.value)}
           aria-label="Initial status"
         >
-          {states.map((state) => (
+          {creatableStates.map((state) => (
             <option key={state.id} value={state.id}>
               {state.name}
             </option>

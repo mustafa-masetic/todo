@@ -281,6 +281,9 @@ export function decide(state: DomainState, input: unknown, actor: ActorContext):
       if (!workflowState || workflowState.projectId !== project.id) {
         return error("validation", "The target state does not belong to the project.");
       }
+      if (workflowState.category === "done" || workflowState.category === "canceled") {
+        return error("forbidden", "New issues cannot be created in a completed state; create the issue in Review before completing it.");
+      }
       if (command.payload.assigneeActorId && !state.actors.some((candidate) => candidate.id === command.payload.assigneeActorId)) {
         return error("validation", "The assignee actor does not exist.");
       }

@@ -1,4 +1,4 @@
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { IssueDetailPage } from "./pom/issue-detail.page";
 import { IssueListPage } from "./pom/issue-list.page";
 import { signInAndCreateProject } from "./pom/flows";
@@ -36,7 +36,8 @@ test.describe("issues", () => {
     const detail = new IssueDetailPage(page);
     const setupIssues = new IssueListPage(page);
     await setupIssues.openIssue(issueKey);
-    await detail.editBody(markdownBody);
+    await detail.editBody(markdownBody, `Renamed ${issueKey}`);
+    await expect(page.getByTestId("issue-title")).toHaveText(`Renamed ${issueKey}`);
     await detail.expectMarkdownRendered("Acceptance");
     await detail.expectChecklistProgress("0/2");
   });

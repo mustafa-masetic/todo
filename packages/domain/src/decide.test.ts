@@ -215,6 +215,22 @@ describe("decide issue commands", () => {
     expect(inserted.issue.rank).toBe(5120);
   });
 
+  it("rejects direct creation in Done or Canceled", () => {
+    for (const stateIndex of [4, 5] as const) {
+      const result = decide(
+        domainState({ issues: [] }),
+        command("issue.create", {
+          issueId: id(50),
+          projectId: project.id,
+          stateId: states[stateIndex]!.id,
+          title: "Already complete"
+        }),
+        actorFor("owner")
+      );
+      expect(failure(result).code).toBe("forbidden");
+    }
+  });
+
   it("returns a conflict when expectedVersion does not match", () => {
     const result = decide(
       domainState(),

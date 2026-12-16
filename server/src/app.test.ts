@@ -95,14 +95,43 @@ describe("migration 001", () => {
     const databasePath = join(legacyDirectory, "legacy.db");
     const legacy = new DatabaseConstructor(databasePath);
     legacy.exec(`
-      CREATE TABLE users (id TEXT);
-      CREATE TABLE spaces (id TEXT);
-      CREATE TABLE space_members (id TEXT);
-      CREATE TABLE space_invites (id TEXT);
-      CREATE TABLE todos (id TEXT);
-      CREATE TABLE task_subtasks (id TEXT);
-      CREATE TABLE task_comments (id TEXT);
-      CREATE TABLE task_attachments (id TEXT);
+      PRAGMA foreign_keys = ON;
+      CREATE TABLE users (id INTEGER PRIMARY KEY);
+      CREATE TABLE spaces (id INTEGER PRIMARY KEY, owner_user_id INTEGER REFERENCES users(id) ON DELETE CASCADE);
+      CREATE TABLE space_members (
+        space_id INTEGER REFERENCES spaces(id) ON DELETE CASCADE,
+        user_id INTEGER REFERENCES users(id) ON DELETE CASCADE
+      );
+      CREATE TABLE space_invites (
+        id INTEGER PRIMARY KEY,
+        space_id INTEGER REFERENCES spaces(id) ON DELETE CASCADE,
+        invited_by_user_id INTEGER REFERENCES users(id) ON DELETE CASCADE
+      );
+      CREATE TABLE todos (
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+        space_id INTEGER REFERENCES spaces(id) ON DELETE CASCADE,
+        assignee_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL
+      );
+      CREATE TABLE task_subtasks (id INTEGER PRIMARY KEY, task_id INTEGER REFERENCES todos(id) ON DELETE CASCADE);
+      CREATE TABLE task_comments (
+        id INTEGER PRIMARY KEY,
+        task_id INTEGER REFERENCES todos(id) ON DELETE CASCADE,
+        user_id INTEGER REFERENCES users(id) ON DELETE CASCADE
+      );
+      CREATE TABLE task_attachments (
+        id INTEGER PRIMARY KEY,
+        task_id INTEGER REFERENCES todos(id) ON DELETE CASCADE,
+        uploaded_by_user_id INTEGER REFERENCES users(id) ON DELETE CASCADE
+      );
+      INSERT INTO users (id) VALUES (1);
+      INSERT INTO spaces (id, owner_user_id) VALUES (1, 1);
+      INSERT INTO space_members (space_id, user_id) VALUES (1, 1);
+      INSERT INTO space_invites (id, space_id, invited_by_user_id) VALUES (1, 1, 1);
+      INSERT INTO todos (id, user_id, space_id, assignee_user_id) VALUES (1, 1, 1, 1);
+      INSERT INTO task_subtasks (id, task_id) VALUES (1, 1);
+      INSERT INTO task_comments (id, task_id, user_id) VALUES (1, 1, 1);
+      INSERT INTO task_attachments (id, task_id, uploaded_by_user_id) VALUES (1, 1, 1);
     `);
     legacy.close();
 
@@ -114,8 +143,8 @@ describe("migration 001", () => {
     );
     migrated.db.close();
 
+    expect(tableNames.has("users")).toBe(true);
     for (const legacyTable of [
-      "users",
       "spaces",
       "space_members",
       "space_invites",
@@ -124,8 +153,7 @@ describe("migration 001", () => {
       "task_comments",
       "task_attachments"
     ]) {
-      if (legacyTable === "users") expect(tableNames.has("users")).toBe(true);
-      else expect(tableNames.has(legacyTable)).toBe(false);
+      expect(tableNames.has(legacyTable)).toBe(false);
     }
     expect(tableNames.has("actors")).toBe(true);
     expect(tableNames.has("changes")).toBe(true);
