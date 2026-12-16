@@ -87,7 +87,7 @@ export function IssueDetailPage() {
 
   const currentState = issue.workflowStates.find((workflowState) => workflowState.id === issue.stateId) ?? issue.state;
   const history = historyQuery.data ?? [];
-  const canToggle = !commandMutation.isPending;
+  const canToggle = !commandMutation.isPending && !issueQuery.isFetching;
 
   function mutateIssue(command: unknown) {
     if (!me.data || !state) return;
@@ -234,7 +234,12 @@ export function IssueDetailPage() {
             <span className="kicker">// status</span>
             <div className="status-control-line">
               <StatusIcon category={currentState?.category} />
-              <select data-test-id="status-select" value={issue.stateId} onChange={(event) => changeStatus(event.target.value)}>
+              <select
+                data-test-id="status-select"
+                value={issue.stateId}
+                disabled={!canToggle}
+                onChange={(event) => changeStatus(event.target.value)}
+              >
                 {issue.workflowStates.map((workflowState) => (
                   <option key={workflowState.id} value={workflowState.id}>
                     {workflowState.name}
@@ -248,6 +253,7 @@ export function IssueDetailPage() {
             <select
               data-test-id="assignee-select"
               value={issue.assigneeActorId ?? ""}
+              disabled={!canToggle}
               onChange={(event) => changeAssignee(event.target.value)}
             >
               <option value="">Unassigned</option>
@@ -319,7 +325,7 @@ export function IssueDetailPage() {
           </div>
           <ol className="history-list">
             {history.map((entry) => (
-              <li key={entry.id} data-test-id={`history-${entry.command}`}>
+              <li key={entry.id} data-test-id={`history-${entry.command}-${entry.id}`}>
                 <span className="history-text">
                   <strong>{entry.actorName}</strong> {historyLine(entry)}
                 </span>

@@ -1,8 +1,8 @@
 import { ulid } from "ulid";
 
 const baseUrl = (process.env.SEED_API_BASE_URL ?? "http://127.0.0.1:5173").replace(/\/$/, "");
-const email = process.env.SEED_EMAIL ?? process.env.E2E_EMAIL;
-const password = process.env.SEED_PASSWORD ?? process.env.E2E_PASSWORD;
+const email = process.env.SEED_EMAIL ?? process.env.E2E_OWNER_EMAIL ?? process.env.E2E_EMAIL;
+const password = process.env.SEED_PASSWORD ?? process.env.E2E_OWNER_PASSWORD ?? process.env.E2E_PASSWORD;
 const projectKey = process.env.SEED_PROJECT_KEY ?? "DEMO";
 
 if (!email || !password) {
