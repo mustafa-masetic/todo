@@ -1,0 +1,464 @@
+import { describe, expect, it } from "vitest";
+import { decide } from "./decide.js";
+import { countChecklist, toggleChecklistItem } from "./checklist.js";
+import { canReadProject, effectiveRole } from "./permissions.js";
+import {
+  type Actor,
+  type ActorContext,
+  type DomainState,
+  type Issue,
+  type Project,
+  type Role,
+  type WorkflowState
+} from "./types.js";
+
+const AT = "2026-01-01T10:00:00.000Z";
+const id = (value: number) => String(value).padStart(26, "0");
+
+const actors: Actor[] = [
+  { id: id(1), kind: "human", name: "Mustafa", createdAt: AT },
+  { id: id(2), kind: "human", name: "Mina", createdAt: AT },
+  { id: id(3), kind: "agent", name: "Builder", createdAt: AT },
+  { id: id(4), kind: "human", name: "Reader", createdAt: AT },
+  { id: id(5), kind: "agent", name: "Reviewer", createdAt: AT }
+];
+
+const project: Project = {
+  id: id(10),
+  key: "VG",
+  name: "VerityGate",
+  descriptionMd: "Project tracker",
+  nextNumber: 2,
+  createdBy: actors[0]!.id,
+  createdAt: AT,
+  archivedAt: null
+};
+
+const states: WorkflowState[] = [
+  { id: id(20), projectId: project.id, name: "Backlog", category: "backlog", position: 0 },
+  { id: id(21), projectId: project.id, name: "Todo", category: "todo", position: 1 },
+  { id: id(22), projectId: project.id, name: "In progress", category: "in_progress", position: 2 },
+  { id: id(23), projectId: project.id, name: "Review", category: "review", position: 3 },
+  { id: id(24), projectId: project.id, name: "Done", category: "done", position: 4 },
+  { id: id(25), projectId: project.id, name: "Canceled", category: "canceled", position: 5 }
+];
+
+const issue: Issue = {
+  id: id(30),
+  projectId: project.id,
+  number: 1,
+  title: "Write the first test",
+  bodyMd: "Before\n\n- [ ] first task\n- [x] second task\n\nAfter",
+  stateId: states[1]!.id,
+  assigneeActorId: null,
+  parentIssueId: null,
+  rank: 1024,
+  createdBy: actors[0]!.id,
+  createdAt: AT,
+  updatedAt: AT,
+  version: 7
+};
+
+function domainState(overrides: Partial<DomainState> = {}): DomainState {
+  return {
+    actors,
+    projects: [project],
+    workflowStates: states,
+    issues: [issue],
+    comments: [],
+    ...overrides
+  };
+}
+
+function actorFor(role: Role, scope: string = project.id): ActorContext {
+  const actorId = { owner: actors[0]!, member: actors[1]!, agent: actors[2]!, viewer: actors[3]! }[role].id;
+  const kind = role === "agent" ? "agent" : "human";
+  return { id: actorId, kind, memberships: [{ scope, role }] };
+}
+
+function ownerActor(): ActorContext {
+  return { id: actors[0]!.id, kind: "human", memberships: [{ scope: "global", role: "owner" }] };
+}
+
+let commandNumber = 100;
+function command(type: string, payload: Record<string, unknown>, expectedVersion?: number) {
+  commandNumber += 1;
+  return {
+    id: id(commandNumber),
+    type,
+    payload: { at: AT, ...payload },
+    ...(expectedVersion === undefined ? {} : { expectedVersion })
+  };
+}
+
+function success(result: ReturnType<typeof decide>) {
+  if ("error" in result) throw new Error(`Expected success, got ${result.error.code}: ${result.error.message}`);
+  return result.changes;
+}
+
+function failure(result: ReturnType<typeof decide>) {
+  if (!("error" in result)) throw new Error("Expected a domain error");
+  return result.error;
+}
+
+describe("decide project commands", () => {
+  it("creates a project with exactly five default workflow states and one history record", () => {
+    const result = decide(
+      domainState({ projects: [], issues: [] }),
+      command("project.create", {
+        projectId: id(40),
+        stateIds: [id(41), id(42), id(43), id(44), id(45)],
+        key: "NEW",
+        name: "New project",
+        descriptionMd: "A **markdown** summary"
+      }),
+      ownerActor()
+    );
+
+    const changes = success(result);
+    const insertedStates = changes.filter((change) => change.type === "workflowState.insert");
+    expect(insertedStates).toHaveLength(5);
+    expect(insertedStates.map((change) => change.type === "workflowState.insert" && change.state.category)).toEqual([
+      "backlog",
+      "todo",
+      "in_progress",
+      "review",
+      "done"
+    ]);
+    expect(changes.filter((change) => change.type === "change.record")).toHaveLength(1);
+  });
+
+  it("rejects duplicate project keys and invalid keys", () => {
+    const duplicate = decide(
+      domainState(),
+      command("project.create", {
+        projectId: id(40),
+        stateIds: [id(41), id(42), id(43), id(44), id(45)],
+        key: project.key,
+        name: "Duplicate"
+      }),
+      ownerActor()
+    );
+    expect(failure(duplicate).code).toBe("conflict");
+
+    const invalid = decide(
+      domainState({ projects: [] }),
+      command("project.create", {
+        projectId: id(40),
+        stateIds: [id(41), id(42), id(43), id(44), id(45)],
+        key: "bad",
+        name: "Invalid"
+      }),
+      ownerActor()
+    );
+    expect(failure(invalid).code).toBe("validation");
+  });
+
+  it("is deterministic for the same state, command, and actor", () => {
+    const input = command("issue.rename", { issueId: issue.id, title: "A deterministic title" }, issue.version);
+    expect(decide(domainState(), input, actorFor("member"))).toEqual(decide(domainState(), input, actorFor("member")));
+  });
+});
+
+describe("decide issue commands", () => {
+  it("assigns per-project numbers from nextNumber and increments it in the same change set", () => {
+    const changes = success(
+      decide(
+        domainState({ issues: [] }),
+        command("issue.create", {
+          issueId: id(50),
+          projectId: project.id,
+          stateId: states[1]!.id,
+          title: "First issue"
+        }),
+        actorFor("member")
+      )
+    );
+
+    const inserted = changes.find((change) => change.type === "issue.insert");
+    const numberChange = changes.find((change) => change.type === "project.setNextNumber");
+    expect(inserted?.type).toBe("issue.insert");
+    if (inserted?.type === "issue.insert") expect(inserted.issue.number).toBe(2);
+    expect(numberChange).toMatchObject({ nextNumber: 3 });
+  });
+
+  it("appends new issues after the current highest rank in their state", () => {
+    const higherRankIssue = { ...issue, rank: 4096 };
+    const changes = success(
+      decide(
+        domainState({ issues: [higherRankIssue] }),
+        command("issue.create", {
+          issueId: id(50),
+          projectId: project.id,
+          stateId: states[1]!.id,
+          title: "Ranked issue"
+        }),
+        actorFor("agent")
+      )
+    );
+    const inserted = changes.find((change) => change.type === "issue.insert");
+    if (inserted?.type !== "issue.insert") throw new Error("missing insert");
+    expect(inserted.issue.rank).toBe(5120);
+  });
+
+  it("returns a conflict when expectedVersion does not match", () => {
+    const result = decide(
+      domainState(),
+      command("issue.rename", { issueId: issue.id, title: "Stale edit" }, issue.version - 1),
+      actorFor("member")
+    );
+    expect(failure(result)).toMatchObject({ code: "conflict" });
+  });
+
+  it("rejects malformed commands before looking at permissions", () => {
+    const result = decide(
+      domainState(),
+      { id: "not-a-ulid", type: "issue.rename", payload: { issueId: issue.id, title: "Bad", at: AT } },
+      actorFor("member")
+    );
+    expect(failure(result).code).toBe("validation");
+  });
+
+  it("toggles checklist items by index against the current body", () => {
+    const changes = success(
+      decide(
+        domainState(),
+        command("issue.toggleChecklistItem", { issueId: issue.id, itemIndex: 0 }, issue.version),
+        actorFor("agent")
+      )
+    );
+    const update = changes.find((change) => change.type === "issue.update");
+    if (update?.type !== "issue.update") throw new Error("missing issue update");
+    expect(update.patch.bodyMd).toContain("- [x] first task");
+    expect(update.patch.bodyMd).toContain("- [x] second task");
+
+    const history = changes.find((change) => change.type === "change.record");
+    if (history?.type !== "change.record") throw new Error("missing history");
+    expect(history.record.payload).toMatchObject({ itemIndex: 0, checked: true, itemText: "first task" });
+  });
+
+  it("rejects a checklist index that is not present in the current body", () => {
+    const result = decide(
+      domainState(),
+      command("issue.toggleChecklistItem", { issueId: issue.id, itemIndex: 2 }, issue.version),
+      actorFor("member")
+    );
+    expect(failure(result)).toMatchObject({ code: "validation" });
+  });
+
+  it("moves an issue with an explicit rank and records both state names", () => {
+    const changes = success(
+      decide(
+        domainState(),
+        command("issue.move", { issueId: issue.id, stateId: states[3]!.id, rank: 1536 }, issue.version),
+        actorFor("agent")
+      )
+    );
+    const history = changes.find((change) => change.type === "change.record");
+    if (history?.type !== "change.record") throw new Error("missing history");
+    expect(history.record.payload).toMatchObject({
+      fromStateName: "Todo",
+      toStateName: "Review",
+      rank: 1536,
+      version: issue.version + 1
+    });
+  });
+
+  it("validates that the assignee exists", () => {
+    const result = decide(
+      domainState(),
+      command("issue.assign", { issueId: issue.id, assigneeActorId: id(99) }, issue.version),
+      actorFor("member")
+    );
+    expect(failure(result).code).toBe("validation");
+  });
+
+  it("adds a comment as an authored change without mutating issue concurrency state", () => {
+    const changes = success(
+      decide(
+        domainState(),
+        command("comment.add", { commentId: id(60), issueId: issue.id, bodyMd: "A useful comment" }),
+        actorFor("agent")
+      )
+    );
+    expect(changes.some((change) => change.type === "comment.insert")).toBe(true);
+    expect(changes.some((change) => change.type === "issue.update")).toBe(false);
+  });
+});
+
+describe("checklist helpers", () => {
+  it("counts nested and unordered markdown checklist items", () => {
+    expect(countChecklist("- [ ] one\n  - [x] two\n- [ ] three")).toEqual({ checked: 1, total: 3 });
+  });
+
+  it("preserves the rest of a checklist line when toggling", () => {
+    const result = toggleChecklistItem("- [ ] one **bold** item\n- [ ] two", 0);
+    expect(result?.bodyMd).toBe("- [x] one **bold** item\n- [ ] two");
+  });
+});
+
+describe("role matrix", () => {
+  const roleCases: Role[] = ["owner", "member", "agent", "viewer"];
+
+  it.each(roleCases)("gives %s the expected read permission", (role) => {
+    expect(canReadProject(actorFor(role), project.id)).toBe(true);
+    expect(effectiveRole(actorFor(role), project.id)).toBe(role);
+  });
+
+  it.each([
+    ["owner", true],
+    ["member", true],
+    ["agent", true],
+    ["viewer", false]
+  ] as const)("create/edit/checklist/comment permission for %s is %s", (role, allowed) => {
+    const mutations = [
+      command("issue.create", {
+        issueId: id(50),
+        projectId: project.id,
+        stateId: states[1]!.id,
+        title: "Permission probe"
+      }),
+      command("issue.rename", { issueId: issue.id, title: "Permission probe" }, issue.version),
+      command("issue.editBody", { issueId: issue.id, bodyMd: "edited" }, issue.version),
+      command("issue.toggleChecklistItem", { issueId: issue.id, itemIndex: 0 }, issue.version),
+      command("comment.add", { commentId: id(60), issueId: issue.id, bodyMd: "probe" })
+    ];
+
+    for (const input of mutations) {
+      const result = decide(domainState(), input, actorFor(role));
+      expect("error" in result, `${role} / ${input.type}`).toBe(!allowed);
+      if (!allowed && "error" in result) expect(result.error.code).toBe("forbidden");
+    }
+  });
+
+  it.each([
+    ["owner", true],
+    ["member", true],
+    ["agent", true],
+    ["viewer", false]
+  ] as const)("move into a state up to Review for %s is %s", (role, allowed) => {
+    const result = decide(
+      domainState(),
+      command("issue.move", { issueId: issue.id, stateId: states[3]!.id, rank: 2048 }, issue.version),
+      actorFor(role)
+    );
+    expect("error" in result).toBe(!allowed);
+  });
+
+  it.each([
+    ["owner", true],
+    ["member", true],
+    ["agent", false],
+    ["viewer", false]
+  ] as const)("move out of Review to Done for %s is %s", (role, allowed) => {
+    const reviewIssue = { ...issue, stateId: states[3]!.id };
+    const result = decide(
+      domainState({ issues: [reviewIssue] }),
+      command("issue.move", { issueId: issue.id, stateId: states[4]!.id, rank: 2048 }, issue.version),
+      actorFor(role)
+    );
+    expect("error" in result).toBe(!allowed);
+  });
+
+  it.each([
+    ["owner", true],
+    ["member", true],
+    ["agent", false],
+    ["viewer", false]
+  ] as const)("move out of Review to Canceled for %s is %s", (role, allowed) => {
+    const reviewIssue = { ...issue, stateId: states[3]!.id };
+    const result = decide(
+      domainState({ issues: [reviewIssue] }),
+      command("issue.move", { issueId: issue.id, stateId: states[5]!.id, rank: 2048 }, issue.version),
+      actorFor(role)
+    );
+    expect("error" in result).toBe(!allowed);
+  });
+
+  it.each([
+    ["owner", true],
+    ["member", true],
+    ["agent", false],
+    ["viewer", false]
+  ] as const)("delete issue for %s is %s", (role, allowed) => {
+    const result = decide(
+      domainState(),
+      command("issue.delete", { issueId: issue.id }, issue.version),
+      actorFor(role)
+    );
+    expect("error" in result).toBe(!allowed);
+  });
+
+  it.each([
+    ["owner", true],
+    ["member", false],
+    ["agent", false],
+    ["viewer", false]
+  ] as const)("create project for global %s is %s", (role, allowed) => {
+    const actor: ActorContext = {
+      id: { owner: actors[0]!, member: actors[1]!, agent: actors[2]!, viewer: actors[3]! }[role].id,
+      kind: role === "agent" ? "agent" : "human",
+      memberships: [{ scope: "global", role }]
+    };
+    const result = decide(
+      domainState({ projects: [] }),
+      command("project.create", {
+        projectId: id(40),
+        stateIds: [id(41), id(42), id(43), id(44), id(45)],
+        key: "NEW",
+        name: "New project"
+      }),
+      actor
+    );
+    expect("error" in result).toBe(!allowed);
+  });
+
+  it.each([
+    ["owner", true],
+    ["member", false],
+    ["agent", false],
+    ["viewer", false]
+  ] as const)("manage states for %s is %s", (role, allowed) => {
+    const result = decide(
+      domainState(),
+      command("workflowState.create", {
+        stateId: id(70),
+        projectId: project.id,
+        name: "Hold",
+        category: "backlog",
+        position: 6
+      }),
+      actorFor(role)
+    );
+    expect("error" in result).toBe(!allowed);
+  });
+
+  it.each([
+    ["owner", true],
+    ["member", false],
+    ["agent", false],
+    ["viewer", false]
+  ] as const)("manage memberships for %s is %s", (role, allowed) => {
+    const result = decide(
+      domainState(),
+      command("membership.set", {
+        actorId: actors[4]!.id,
+        scope: project.id,
+        role: "agent"
+      }),
+      actorFor(role)
+    );
+    expect("error" in result).toBe(!allowed);
+  });
+
+  it("prevents even owners and members from moving directly into Done without Review", () => {
+    for (const role of ["owner", "member"] as const) {
+      const result = decide(
+        domainState(),
+        command("issue.move", { issueId: issue.id, stateId: states[4]!.id, rank: 2048 }, issue.version),
+        actorFor(role)
+      );
+      expect(failure(result).code).toBe("forbidden");
+    }
+  });
+});

@@ -1,34 +1,35 @@
 {
-  "name": "todo-app",
+  "name": "veritygate-tasks",
   "private": true,
-  "version": "1.0.0",
+  "version": "0.1.0",
   "packageManager": "pnpm@11.3.0",
   "scripts": {
-    "dev": "concurrently -n client,server -c cyan,green \"pnpm --filter ./client dev\" \"pnpm --filter ./server dev\"",
-    "build": "pnpm --filter ./client build && pnpm --filter ./server build",
-    "start": "pnpm --filter ./server start",
-    "openai:query": "node ./scripts/openai-query.mjs",
-    "openai:playwright": "node ./scripts/openai-playwright.mjs",
-    "create:data": "node ./scripts/create-data.mjs",
-    "data:create": "pnpm run create:data",
-    "create-data": "pnpm run create:data",
-    "seed:data": "node ./scripts/seed-via-api.mjs",
-    "data:seed": "pnpm run seed:data",
-    "data:reset-seed": "node ./scripts/reset-and-seed.mjs",
-    "spaces:delete-all": "node ./scripts/delete-all-spaces-via-api.mjs",
+    "dev": "pnpm --filter @veritygate/domain build && concurrently -n client,server -c cyan,green \"pnpm --filter client dev\" \"pnpm --filter server dev\"",
+    "build": "pnpm -r build",
+    "start": "pnpm --filter server start",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "test": "pnpm --filter @veritygate/domain test:node && pnpm --filter @veritygate/domain test:browser && pnpm --filter server test",
+    "test:domain:node": "pnpm --filter @veritygate/domain test:node",
+    "test:domain:browser": "pnpm --filter @veritygate/domain test:browser",
+    "test:api": "pnpm --filter server test",
+    "seed:data": "node ./scripts/seed.mjs",
+    "verify": "node ./scripts/verify.mjs",
     "build:pages": "node ./scripts/build-pages-site.mjs",
     "test:e2e": "playwright test",
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:ui": "playwright test --ui",
-    "test:e2e:install": "playwright install --with-deps"
-  },
-  "devDependencies": {
-    "@playwright/test": "^1.60.0",
-    "concurrently": "^9.1.2"
+    "test:e2e:install": "playwright install chromium"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.27.1",
-    "openai": "^6.32.0",
-    "zod": "^4.3.6"
+    "ulid": "3.0.2"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.2",
+    "concurrently": "10.0.7",
+    "eslint": "10.16.0",
+    "globals": "17.14.0",
+    "typescript-eslint": "8.75.0"
   }
 }
