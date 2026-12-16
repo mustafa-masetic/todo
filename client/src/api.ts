@@ -136,14 +136,6 @@ export async function signOut(): Promise<void> {
   await apiFetch<{ ok: true }>("/api/auth/logout", { method: "POST", body: JSON.stringify({}) });
 }
 
-export async function updateTheme(theme: ThemeChoice): Promise<SessionUser> {
-  const body = await apiFetch<{ user: SessionUser }>("/api/me/theme", {
-    method: "PATCH",
-    body: JSON.stringify({ theme })
-  });
-  return body.user;
-}
-
 export async function listProjects(): Promise<ProjectSummary[]> {
   const body = await apiFetch<{ projects: ProjectSummary[] }>("/api/projects");
   return body.projects;

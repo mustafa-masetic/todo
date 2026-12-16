@@ -62,6 +62,9 @@ const issue: Issue = {
 function domainState(overrides: Partial<DomainState> = {}): DomainState {
   return {
     actors,
+    users: actors
+      .filter((actor) => actor.kind === "human")
+      .map((actor, index) => ({ actorId: actor.id, email: `user${index}@example.com`, theme: "system" as const })),
     projects: [project],
     workflowStates: states,
     issues: [issue],
@@ -157,6 +160,17 @@ describe("decide project commands", () => {
   it("is deterministic for the same state, command, and actor", () => {
     const input = command("issue.rename", { issueId: issue.id, title: "A deterministic title" }, issue.version);
     expect(decide(domainState(), input, actorFor("member"))).toEqual(decide(domainState(), input, actorFor("member")));
+  });
+
+  it("records a user's theme choice as an authored command", () => {
+    const changes = success(decide(domainState(), command("user.setTheme", { theme: "dark" }), actorFor("viewer")));
+    expect(changes).toContainEqual({ type: "user.updateTheme", actorId: actors[3]!.id, theme: "dark" });
+    expect(changes.filter((change) => change.type === "change.record")).toHaveLength(1);
+  });
+
+  it("rejects a theme command for an actor without a user account", () => {
+    const result = decide(domainState(), command("user.setTheme", { theme: "dark" }), actorFor("agent"));
+    expect(failure(result).code).toBe("not_found");
   });
 });
 

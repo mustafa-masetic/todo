@@ -11,6 +11,7 @@ import {
   type Membership,
   type Project,
   type ThemeChoice,
+  type User,
   type WorkflowState
 } from "@veritygate/domain";
 import { migrateDatabase } from "./migrations.js";
@@ -43,6 +44,7 @@ export function openDatabase(databasePath = databasePathFromEnv()): SqliteDataba
 export function loadDomainState(db: SqliteDatabase): DomainState {
   return {
     actors: (db.prepare("SELECT * FROM actors").all() as Array<Record<string, unknown>>).map(mapActor),
+    users: (db.prepare("SELECT * FROM users").all() as Array<Record<string, unknown>>).map(mapUser),
     projects: (db.prepare("SELECT * FROM projects").all() as Array<Record<string, unknown>>).map(mapProject),
     workflowStates: (db.prepare("SELECT * FROM workflow_states").all() as Array<Record<string, unknown>>).map(
       mapWorkflowState
@@ -80,6 +82,14 @@ export function mapMembership(row: Record<string, unknown>): Membership {
     actorId: String(row.actor_id),
     scope: String(row.scope),
     role: row.role as Membership["role"]
+  };
+}
+
+export function mapUser(row: Record<string, unknown>): User {
+  return {
+    actorId: String(row.actor_id),
+    email: String(row.email),
+    theme: row.theme as ThemeChoice
   };
 }
 
@@ -230,6 +240,10 @@ export function applyDomainEffect(db: SqliteDatabase, effect: DomainEffect): voi
         `INSERT INTO memberships (actor_id, scope, role) VALUES (?, ?, ?)
          ON CONFLICT(actor_id, scope) DO UPDATE SET role = excluded.role`
       ).run(effect.membership.actorId, effect.membership.scope, effect.membership.role);
+      return;
+
+    case "user.updateTheme":
+      db.prepare("UPDATE users SET theme = ? WHERE actor_id = ?").run(effect.theme, effect.actorId);
       return;
 
     case "change.record":

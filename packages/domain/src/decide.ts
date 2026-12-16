@@ -17,6 +17,7 @@ import {
   type Issue,
   type Membership,
   type Project,
+  type ThemeChoice,
   type WorkflowCategory,
   type WorkflowState
 } from "./types.js";
@@ -41,6 +42,7 @@ export type DomainEffect =
   | { type: "issue.delete"; issueId: string }
   | { type: "comment.insert"; comment: Comment }
   | { type: "membership.upsert"; membership: Membership }
+  | { type: "user.updateTheme"; actorId: string; theme: ThemeChoice }
   | { type: "change.record"; record: ChangeRecord };
 
 export type DecideResult = { changes: DomainEffect[] } | { error: DecideError };
@@ -249,6 +251,20 @@ export function decide(state: DomainState, input: unknown, actor: ActorContext):
             scope: membership.scope,
             role: membership.role,
             text: `set ${target.name}'s role to ${membership.role}`
+          })
+        ]
+      };
+    }
+
+    case "user.setTheme": {
+      const user = state.users.find((candidate) => candidate.actorId === actor.id);
+      if (!user) return error("not_found", "The actor does not have a user account.");
+      return {
+        changes: [
+          { type: "user.updateTheme", actorId: actor.id, theme: command.payload.theme },
+          recordChange(command, actor, command.payload.at, "user", actor.id, {
+            theme: command.payload.theme,
+            text: `set theme to ${command.payload.theme}`
           })
         ]
       };

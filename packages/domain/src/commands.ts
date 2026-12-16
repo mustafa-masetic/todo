@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { actorKinds, roles, workflowCategories } from "./types.js";
+import { actorKinds, roles, themeChoices, workflowCategories } from "./types.js";
 
 export const ULID_PATTERN = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 
@@ -90,6 +90,11 @@ export const membershipSetPayloadSchema = z.strictObject({
   role: z.enum(roles)
 });
 
+export const userSetThemePayloadSchema = z.strictObject({
+  ...atFields,
+  theme: z.enum(themeChoices)
+});
+
 const commandEnvelope = {
   id: ulid,
   expectedVersion: z.number().int().positive().optional()
@@ -114,7 +119,8 @@ export const commandSchema = z.discriminatedUnion("type", [
     type: z.literal("workflowState.create"),
     payload: workflowStateCreatePayloadSchema
   }),
-  z.strictObject({ ...commandEnvelope, type: z.literal("membership.set"), payload: membershipSetPayloadSchema })
+  z.strictObject({ ...commandEnvelope, type: z.literal("membership.set"), payload: membershipSetPayloadSchema }),
+  z.strictObject({ ...commandEnvelope, type: z.literal("user.setTheme"), payload: userSetThemePayloadSchema })
 ]);
 
 export type Command = z.infer<typeof commandSchema>;

@@ -7,11 +7,9 @@ import {
   canWriteProject,
   countChecklist,
   decide,
-  themeChoices,
   type Actor,
   type ActorContext,
   type Project,
-  type ThemeChoice,
   type WorkflowCategory
 } from "@veritygate/domain";
 import {
@@ -249,17 +247,6 @@ export function createApp(options: CreateAppOptions = {}) {
 
   app.get("/api/me", requireAuth, (req: AuthedRequest, res) => {
     res.json({ user: publicUser(req.auth as AuthenticatedUser) });
-  });
-
-  app.patch("/api/me/theme", requireAuth, (req: AuthedRequest, res) => {
-    const theme = String(req.body?.theme ?? "") as ThemeChoice;
-    if (!themeChoices.includes(theme)) {
-      res.status(400).json({ message: "Theme must be light, dark, or system." });
-      return;
-    }
-    db.prepare("UPDATE users SET theme = ? WHERE actor_id = ?").run(theme, (req.auth as AuthenticatedUser).actor.id);
-    const updated = { ...(req.auth as AuthenticatedUser), theme };
-    res.json({ user: publicUser(updated) });
   });
 
   app.post("/api/commands", requireAuth, (req: AuthedRequest, res) => {

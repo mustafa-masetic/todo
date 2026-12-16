@@ -39,6 +39,12 @@ export interface Membership {
   role: Role;
 }
 
+export interface User {
+  actorId: string;
+  email: string;
+  theme: ThemeChoice;
+}
+
 export interface Project {
   id: string;
   key: string;
@@ -85,6 +91,7 @@ export interface Comment {
 
 export interface DomainState {
   actors: Actor[];
+  users: User[];
   projects: Project[];
   workflowStates: WorkflowState[];
   issues: Issue[];

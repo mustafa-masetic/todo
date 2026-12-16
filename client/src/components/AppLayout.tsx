@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { ThemeChoice } from "@veritygate/domain";
 import { Link, Outlet, useNavigate } from "react-router-dom";
-import { signOut, updateTheme, type SessionUser } from "../api";
+import { signOut, type SessionUser } from "../api";
+import { domainStateFrom, makeCommand, useDomainCommand } from "../lib/commands";
 import { Logo } from "./Logo";
 
 export function AppLayout({ user }: { user: SessionUser }) {
@@ -15,12 +16,15 @@ export function AppLayout({ user }: { user: SessionUser }) {
       navigate("/signin", { replace: true });
     }
   });
-  const themeMutation = useMutation({
-    mutationFn: updateTheme,
-    onSuccess: (updated) => {
-      queryClient.setQueryData(["me"], updated);
-    }
-  });
+  const themeCommand = useDomainCommand();
+
+  function saveTheme(theme: ThemeChoice) {
+    themeCommand.mutate({
+      command: makeCommand("user.setTheme", { theme }),
+      state: domainStateFrom({ user }),
+      user
+    });
+  }
 
   return (
     <>
@@ -35,7 +39,7 @@ export function AppLayout({ user }: { user: SessionUser }) {
               <select
                 data-test-id="theme-select"
                 value={user.theme}
-                onChange={(event) => themeMutation.mutate(event.target.value as ThemeChoice)}
+                onChange={(event) => saveTheme(event.target.value as ThemeChoice)}
                 aria-label="Theme"
               >
                 <option value="system">System</option>

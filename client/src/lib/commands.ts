@@ -16,6 +16,7 @@ export function makeCommand(type: string, payload: Record<string, unknown>, expe
 export function domainStateFrom(input: {
   user: SessionUser;
   actors?: ProjectActor[];
+  users?: DomainState["users"];
   projects?: DomainState["projects"];
   workflowStates?: DomainState["workflowStates"];
   issues?: DomainState["issues"];
@@ -23,6 +24,7 @@ export function domainStateFrom(input: {
 }): DomainState {
   return {
     actors: uniqueActors(input.user, input.actors),
+    users: input.users ?? [{ actorId: input.user.id, email: input.user.email, theme: input.user.theme }],
     projects: input.projects ?? [],
     workflowStates: input.workflowStates ?? [],
     issues: input.issues ?? [],
