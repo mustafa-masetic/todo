@@ -1,6 +1,7 @@
 {
   "name": "veritygate-tasks",
   "private": true,
+  "type": "module",
   "version": "0.1.0",
   "packageManager": "pnpm@11.3.0",
   "scripts": {
