@@ -29,49 +29,49 @@ export function SignInPage() {
   }
 
   return (
-    <main className="center-screen">
-      <section className="signin-card" data-test-id="signin-page">
-        <div className="signin-logo">
+    <main className="signin">
+      <form className="card" data-test-id="signin-page" onSubmit={submit}>
+        <div className="brand">
           <Logo />
         </div>
         <div>
-          <span className="kicker">// sign in</span>
-          <h1>Work that waits for you</h1>
+          <div className="kicker">// sign in</div>
+          <h1 style={{ marginTop: 6 }}>Welcome back</h1>
         </div>
-        <form onSubmit={submit} className="form-stack">
-          <label className="field">
-            <span>Email</span>
-            <input
-              data-test-id="signin-email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              required
-            />
-          </label>
-          <label className="field">
-            <span>Password</span>
-            <input
-              data-test-id="signin-password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              required
-            />
-          </label>
-          {signInMutation.error ? (
-            <p className="form-error" data-test-id="signin-error">
-              {signInMutation.error.message}
-            </p>
-          ) : null}
-          <button className="button button-primary" data-test-id="signin-submit" type="submit" disabled={signInMutation.isPending}>
-            {signInMutation.isPending ? "Signing in…" : "Sign in"}
-          </button>
-        </form>
-        <p className="signin-note">Accounts are created by the owner. There is no public registration.</p>
-      </section>
+        <label className="field">
+          <span>Email</span>
+          <input
+            className="input"
+            data-test-id="signin-email"
+            type="email"
+            autoComplete="username"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            required
+          />
+        </label>
+        <label className="field">
+          <span>Password</span>
+          <input
+            className="input"
+            data-test-id="signin-password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            required
+          />
+        </label>
+        {signInMutation.error ? (
+          <p className="form-error" data-test-id="signin-error">
+            {signInMutation.error.message}
+          </p>
+        ) : null}
+        <button className="btn primary" data-test-id="signin-submit" type="submit" disabled={signInMutation.isPending} style={{ height: 42 }}>
+          {signInMutation.isPending ? "Signing in…" : "Sign in"}
+        </button>
+        <p className="note">Accounts are created by the owner. There is no public sign-up.</p>
+      </form>
     </main>
   );
 }

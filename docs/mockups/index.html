@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VerityGate Tasks mockups</title>
+<meta name="claude:search" content="Clickable mockups of a personal project and issue tracker: sign in, projects, an issue list with status filter and quick add, an issue detail with rendered markdown, checklists, comments and history, and a kanban board with drag and drop. Warm paper neutrals with teal actions and a purple review column, in light and dark.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Sen:wght@400..800&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light;
+--bg:#F0EEEA;--surface:#FAF9F7;--elevated:#E9E6E1;--border:#DEDAD3;--text:#18181A;--muted:#5C5955;
+--action:#1F6F78;--on-action:#FFFFFF;--identity:#5E3DB3;--identity-tint:color-mix(in srgb,#5E3DB3 13%,transparent);
+--danger:#B3261E;--ring:#5E3DB3;--dot:#047A85;
+--code-kw:#5E3DB3;--code-fn:#1F6F78;--code-str:#8A5A10;--code-com:#6E6F75;
+--shadow:0 1px 2px rgba(24,24,26,.06),0 1px 3px rgba(24,24,26,.05);
+--shadow-lg:0 10px 30px rgba(24,24,26,.12),0 2px 6px rgba(24,24,26,.06)}
+:root[data-theme=dark]{color-scheme:dark;
+--bg:#171716;--surface:#212120;--elevated:#2B2B2A;--border:#333331;--text:#EDEBE7;--muted:#A4A19B;
+--action:#6CC5CE;--on-action:#0E2023;--identity:#B29CF3;--identity-tint:color-mix(in srgb,#B29CF3 13%,transparent);
+--danger:#F2867E;--ring:#B596FF;--dot:#3CCFDA;
+--code-kw:#B29CF3;--code-fn:#6CC5CE;--code-str:#E3C08D;--code-com:#7E7F86;
+--shadow:0 1px 2px rgba(0,0,0,.3);--shadow-lg:0 10px 30px rgba(0,0,0,.45)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 Sen,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;font-weight:700;letter-spacing:-.01em;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--action);text-decoration:none}a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--action);outline-offset:2px}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12.5px}
+.kicker{font-family:"JetBrains Mono",monospace;font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+.muted{color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:38px;padding:0 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface);font-size:14px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s}
+.btn:hover{background:var(--elevated)}
+.btn.primary{background:var(--action);border-color:var(--action);color:var(--on-action)}
+.btn.primary:hover{background:color-mix(in srgb,var(--action) 90%,var(--bg))}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.ghost:hover{background:var(--elevated)}
+.btn svg{width:16px;height:16px}
+.field{display:grid;gap:6px}
+.field label{font-size:13px;font-weight:600}
+.input,textarea.input,select.input{width:100%;height:38px;padding:0 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface);font-size:15px}
+textarea.input{height:auto;padding:10px 12px;line-height:1.6;resize:vertical}
+.input:focus{outline:2px solid var(--action);outline-offset:-1px;border-color:transparent}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow)}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* shell */
+.nav{position:sticky;top:0;z-index:20;height:56px;display:flex;align-items:center;gap:16px;padding:0 24px;background:var(--surface);border-bottom:1px solid var(--border)}
+.brand{display:flex;align-items:center;gap:8px;color:var(--text);font-family:"Space Grotesk";font-weight:700;font-size:17px}
+.brand:hover{text-decoration:none}
+.brand .mark{color:var(--ring);--vg-dot:var(--dot)}
+.brand small{font-family:"JetBrains Mono";font-weight:400;font-size:12.5px;color:var(--muted)}
+.crumbs{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);overflow:hidden;white-space:nowrap}
+.crumbs a{color:var(--muted)}.crumbs a:hover{color:var(--text);text-decoration:none}
+.crumbs b{color:var(--text);font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.nav .sp{flex:1}
+.avatar{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--elevated);border:1px solid var(--border);font-size:12px;font-weight:700}
+.wrap{max-width:1200px;margin:0 auto;padding:32px 24px 96px}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:24px}
+.head h1{font-size:30px;line-height:1.1;margin-top:6px}
+
+/* sign in */
+.signin{min-height:100vh;display:grid;place-items:center;padding:24px;background-image:linear-gradient(color-mix(in srgb,var(--text) 5%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--text) 5%,transparent) 1px,transparent 1px);background-size:44px 44px}
+.signin .card{width:min(400px,100%);padding:32px;display:grid;gap:18px;box-shadow:var(--shadow-lg)}
+.signin h1{font-size:26px}
+.signin .note{font-size:13px;color:var(--muted);text-align:center}
+
+/* projects */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.proj{display:grid;gap:12px;padding:20px;color:var(--text);transition:border-color .15s,box-shadow .3s}
+.proj:hover{border-color:var(--action);box-shadow:var(--shadow-lg);text-decoration:none}
+.proj h2{font-size:20px}
+.proj p{margin:0;color:var(--muted);font-size:14px}
+.stats{display:flex;gap:16px;flex-wrap:wrap}
+.stats span{font-size:13px}.stats b{font-family:"JetBrains Mono";font-weight:500}
+.rv{color:var(--identity)}
+
+/* tabs, filters */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:20px}
+.tabs a{display:inline-flex;align-items:center;gap:6px;padding:10px 12px;color:var(--muted);font-weight:600;font-size:14px;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs a:hover{color:var(--text);text-decoration:none}
+.tabs a[aria-current=page]{color:var(--text);border-color:var(--text)}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface);font-size:13px;font-weight:600;cursor:pointer}
+.chip:hover{background:var(--elevated)}
+.chip[aria-pressed=true]{background:var(--text);color:var(--bg);border-color:var(--text)}
+.chip .n{font-family:"JetBrains Mono";font-weight:400;font-size:12px;opacity:.8}
+.quick{display:flex;gap:8px;margin-bottom:20px}
+.quick .input{flex:1}
+.quick select.input{width:auto;flex:none}
+
+/* list */
+.group{margin-bottom:20px}
+.ghead{display:flex;align-items:center;gap:8px;padding:8px 4px;font-weight:700;font-size:14px}
+.ghead .n{font-family:"JetBrains Mono";font-weight:400;font-size:12px;color:var(--muted)}
+.ghead.review{color:var(--identity)}
+.ghead .wait{font-family:"JetBrains Mono";font-size:11.5px;font-weight:500;text-transform:uppercase;letter-spacing:.1em;padding:2px 8px;border-radius:999px;background:var(--identity-tint);color:var(--identity)}
+.rows{list-style:none;margin:0;padding:0}
+.row{display:grid;grid-template-columns:20px 64px minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:0 14px;height:46px;border-top:1px solid var(--border);color:var(--text)}
+.rows li:first-child .row{border-top:0}
+.row:hover{background:var(--elevated);text-decoration:none}
+.row .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.row .d{color:var(--muted)}
+.prog{display:inline-flex;align-items:center;gap:4px;color:var(--muted)}
+.empty{padding:48px 24px;text-align:center;display:grid;gap:8px;justify-items:center}
+.empty h2{font-size:20px}
+.empty p{margin:0;color:var(--muted);max-width:420px}
+
+/* status icons */
+.st{width:16px;height:16px;flex:none;color:var(--muted)}
+.st.review{color:var(--identity)}
+.st.done{color:var(--text)}
+
+/* detail */
+.detail{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:32px;align-items:start}
+.detail h1{font-size:30px;line-height:1.15}
+.dtop{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:20px}
+.md{font-size:16px;line-height:1.7;max-width:740px}
+.md h1{font-size:24px;margin:28px 0 10px}.md h2{font-size:20px;margin:28px 0 8px}.md h3{font-size:17px;margin:20px 0 6px}
+.md>:first-child{margin-top:0}
+.md p{margin:0 0 14px}
+.md ul,.md ol{margin:0 0 14px;padding-left:22px}
+.md ul.check{list-style:none;padding-left:0}
+.md ul.check li{display:flex;gap:10px;align-items:flex-start;padding:3px 0}
+.md ul.check input{width:18px;height:18px;margin:4px 0 0;accent-color:var(--action);cursor:pointer;flex:none}
+.md ul.check li.on span{color:var(--muted);text-decoration:line-through}
+.md code{font-family:"JetBrains Mono";font-size:.86em;background:var(--elevated);border:1px solid var(--border);padding:1px 5px;border-radius:5.6px}
+.md pre{margin:0 0 16px;background:var(--elevated);border:1px solid var(--border);border-radius:12px;padding:14px 16px;overflow-x:auto;font:14px/1.7 "JetBrains Mono",monospace;color:var(--text)}
+.md pre code{background:none;border:0;padding:0;font-size:inherit}
+.k{color:var(--code-kw)}.f{color:var(--code-fn)}.s{color:var(--code-str)}.c{color:var(--code-com);font-style:italic}
+.editor{display:grid;gap:12px}
+.editor .bar{display:flex;gap:8px;justify-content:flex-end}
+.editor textarea{min-height:380px;font:14px/1.65 "JetBrains Mono",monospace}
+.hint{font-size:13px;color:var(--muted)}
+.sec{margin-top:40px}
+.sec h2{font-size:18px;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.sec h2 .n{font-family:"JetBrains Mono";font-weight:400;font-size:12px;color:var(--muted)}
+.comment{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;padding:14px 0;border-top:1px solid var(--border)}
+.comment .who{font-size:14px;font-weight:700}
+.comment .who span{font-weight:400;color:var(--muted);font-family:"JetBrains Mono";font-size:12px;margin-left:6px}
+.comment .md{font-size:15px}
+.compose{display:grid;gap:8px;margin-top:12px}
+.compose .bar{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.side{display:grid;gap:16px;position:sticky;top:80px}
+.props{padding:16px;display:grid;gap:14px}
+.prop{display:grid;grid-template-columns:90px minmax(0,1fr);align-items:center;gap:8px;font-size:14px}
+.prop .l{color:var(--muted);font-size:13px}
+.prop select.input{height:34px}
+.hist{list-style:none;margin:0;padding:0 16px 8px}
+.hist li{display:grid;grid-template-columns:12px minmax(0,1fr);gap:10px;padding:8px 0;font-size:13.5px;border-top:1px solid var(--border)}
+.hist li:first-child{border-top:0}
+.hist .dotc{width:8px;height:8px;border-radius:50%;background:var(--muted);margin-top:7px}
+.hist time{display:block;font-family:"JetBrains Mono";font-size:12px;color:var(--muted)}
+.side h3{font-size:14px;padding:14px 16px 6px}
+
+/* board */
+.board{display:grid;grid-template-columns:repeat(5,minmax(240px,1fr));gap:12px;overflow-x:auto;padding-bottom:12px;align-items:start}
+.col{background:color-mix(in srgb,var(--elevated) 55%,transparent);border:1px solid transparent;border-radius:12px;padding:10px;display:grid;gap:8px;min-height:240px;align-content:start;transition:background .15s,border-color .15s}
+.col.review{background:var(--identity-tint);border-color:color-mix(in srgb,var(--identity) 45%,transparent)}
+.col.over{border-color:var(--text);border-style:dashed}
+.chead{display:flex;align-items:center;gap:8px;padding:4px 4px 6px;font-weight:700;font-size:14px}
+.chead .n{font-family:"JetBrains Mono";font-weight:400;font-size:12px;color:var(--muted);margin-left:auto}
+.col.review .chead{color:var(--identity)}
+.col.review .sub{font-family:"JetBrains Mono";font-size:11.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--identity);padding:0 4px 4px}
+.kc{display:grid;gap:8px;padding:12px;cursor:grab;color:var(--text);transition:border-color .15s,box-shadow .2s}
+.kc:hover{border-color:var(--action);text-decoration:none}
+.kc.drag{opacity:.45}
+.kc .t{font-weight:600;line-height:1.4}
+.kc .m{display:flex;justify-content:space-between;align-items:center;color:var(--muted)}
+.ph{height:4px;border-radius:2px;background:var(--text);opacity:.5}
+
+/* dashboard */
+.navlink{font-size:14px;font-weight:600;color:var(--muted);padding:8px 10px;border-radius:8px}
+.navlink:hover,.navlink[aria-current=page]{color:var(--text);background:var(--elevated);text-decoration:none}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th{text-align:left;font-family:"JetBrains Mono";font-weight:500;font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);padding:12px 16px;border-bottom:1px solid var(--border)}
+.tbl td{padding:10px 16px;border-top:1px solid var(--border);vertical-align:middle}
+.tbl tr:first-child td{border-top:0}
+.tbl select.input{height:34px;width:auto}
+.who2{display:flex;align-items:center;gap:10px}.who2 b{display:block;font-weight:600}.who2 span{font-size:13px;color:var(--muted)}
+.pill{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;background:var(--elevated);font-family:"JetBrains Mono";font-size:12px;color:var(--muted)}
+.btn.danger{color:var(--danger)}
+.addrow{display:flex;gap:8px;flex-wrap:wrap;padding:16px;border-top:1px solid var(--border)}
+.addrow select.input{width:auto;flex:1 1 200px}
+.sample{font-size:13px;color:var(--muted);margin-top:12px}
+/* account menu + dashboard overview */
+.acct{position:relative}
+.acct>button.avatar{cursor:pointer;padding:0}
+.menu{position:absolute;right:0;top:44px;min-width:260px;padding:6px;display:none;z-index:30}
+.menu.open{display:grid}
+.menu .me{padding:10px 10px 12px;border-bottom:1px solid var(--border);margin-bottom:6px}
+.menu .me b{display:block}.menu .me span{font-size:13px;color:var(--muted)}
+.menu a,.menu button{display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:8px;border:0;background:none;color:var(--text);font-size:14px;font-weight:600;cursor:pointer;text-align:left}
+.menu a:hover,.menu button:hover{background:var(--elevated);text-decoration:none}
+.mthemes{display:flex;align-items:center;gap:10px;height:40px;padding:0 4px 0 10px;font-size:14px;font-weight:600}.mthemes select.input{margin-left:auto;width:auto;height:30px;font-size:13px;padding:0 8px}
+.menu hr{border:0;border-top:1px solid var(--border);margin:6px 0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-bottom:24px}
+.kpi{padding:16px;display:grid;gap:4px;color:var(--text)}
+a.kpi:hover{border-color:var(--action);text-decoration:none}
+.kpi .v{font-family:"Space Grotesk";font-weight:700;font-size:30px;line-height:1.1}
+.kpi .l{font-size:13px;color:var(--muted)}
+.kpi.rv .v{color:var(--identity)}
+.chg{list-style:none;margin:0;padding:0 16px}
+.chg li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--border);font-size:14px}
+.chg li:first-child{border-top:0}
+.chg .avatar{width:28px;height:28px;font-size:10px}
+.chg time{font-family:"JetBrains Mono";font-size:12px;color:var(--muted);white-space:nowrap}
+.card>h3{font-size:16px;padding:16px 16px 6px}
+.ftools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.ftools .input{width:auto;flex:0 1 220px}.ftools .input[type=search]{flex:1 1 240px}
+.bulk{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--border);background:var(--elevated);border-radius:12px 12px 0 0;font-size:14px}
+.bulk .sp{flex:1}
+.tbl input[type=checkbox]{width:16px;height:16px;accent-color:var(--action)}
+.tbl td.t{font-weight:600}
+.btn.dangerfill{background:var(--danger);border-color:var(--danger);color:var(--on-action)}
+.btn.dangerfill:disabled{opacity:.45;cursor:not-allowed}
+.btn.dangerfill:hover:not(:disabled){background:color-mix(in srgb,var(--danger) 88%,var(--bg))}
+.dlist{margin:0;padding:10px 14px;border-radius:8px;background:var(--elevated);font-size:13.5px;max-height:160px;overflow:auto;list-style:none}
+.dlist li{padding:2px 0}
+/* dialog */
+dialog{border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);padding:0;width:min(520px,calc(100% - 32px));box-shadow:var(--shadow-lg)}
+dialog::backdrop{background:rgba(23,23,22,.45)}
+dialog form{padding:24px;display:grid;gap:16px}
+dialog h2{font-size:22px}
+dialog .bar{display:flex;gap:8px;justify-content:flex-end}
+.keyrow{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px}
+
+/* mockup tools */
+.mock{position:fixed;right:16px;bottom:16px;z-index:50;display:flex;gap:4px;align-items:center;flex-wrap:wrap;max-width:calc(100% - 32px);padding:6px;border-radius:12px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow-lg)}
+.mock .kicker{padding:0 6px}
+.mock a,.mock button{height:30px;padding:0 10px;border-radius:7px;font-size:13px;display:inline-flex;align-items:center;color:var(--text);background:none;border:0;cursor:pointer}
+.mock a:hover,.mock button:hover{background:var(--elevated);text-decoration:none}
+.mock a[aria-current=page]{background:var(--elevated);font-weight:700}
+.mock .sep{width:1px;height:20px;background:var(--border);margin:0 2px}
+body.shot .mock{display:none}
+
+@media (max-width:900px){.detail{grid-template-columns:minmax(0,1fr)}.side{position:static}}
+@media (max-width:640px){.wrap{padding:20px 16px 120px}.nav{padding:0 16px}.brand small,.crumbs{display:none}.row{grid-template-columns:20px 52px minmax(0,1fr) auto;padding:0 10px}.row .d{display:none}.quick{flex-wrap:wrap}.head h1{font-size:24px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<dialog id="newProject" aria-labelledby="npTitle">
+<form id="npForm" method="dialog">
+<div><div class="kicker">// new project</div><h2 id="npTitle" style="margin-top:6px">Create a project</h2></div>
+<div class="field"><label for="npName">Name</label><input class="input" id="npName" required placeholder="VerityGate Blog" autocomplete="off"></div>
+<div class="keyrow">
+<div class="field"><label for="npKey">Key</label><input class="input mono" id="npKey" required maxlength="5" placeholder="VB" autocomplete="off" style="text-transform:uppercase"></div>
+<div class="field"><label for="npDesc">Description <span class="muted" style="font-weight:400">(markdown)</span></label><input class="input" id="npDesc" placeholder="One line on what this project is for" autocomplete="off"></div>
+</div>
+<p class="hint" style="margin:0">Issue keys start with the project key, for example <span class="mono" id="npEx">VB-1</span>. Five default statuses are added: Backlog, Todo, In progress, Review, Done.</p>
+<div class="bar"><button class="btn" type="button" id="npCancel">Cancel</button><button class="btn primary" type="submit">Create project</button></div>
+</form>
+</dialog>
+
+<dialog id="newUserDlg" aria-labelledby="nuTitle">
+<form id="nuForm" method="dialog">
+<div><div class="kicker">// new user</div><h2 id="nuTitle" style="margin-top:6px">Create a user</h2></div>
+<div class="field"><label for="nuName">Name</label><input class="input" id="nuName" required autocomplete="off"></div>
+<div class="field"><label for="nuEmail">Email</label><input class="input" id="nuEmail" type="email" required autocomplete="off"></div>
+<div class="keyrow"><div class="field"><label for="nuRole">Global role</label><select class="input" id="nuRole"><option value="member">Member</option><option value="viewer">Viewer</option><option value="owner">Owner</option></select></div>
+<div class="field"><label for="nuPw">Initial password</label><input class="input" id="nuPw" type="password" autocomplete="new-password" required></div></div>
+<p class="hint" style="margin:0">Share the initial password yourself. The user changes it after the first sign-in.</p>
+<div class="bar"><button class="btn" type="button" id="nuCancel">Cancel</button><button class="btn primary" type="submit">Create user</button></div>
+</form>
+</dialog>
+
+<dialog id="delDlg" aria-labelledby="delTitle">
+<form id="delForm" method="dialog">
+<div><div class="kicker" id="delKick">// delete</div><h2 id="delTitle" style="margin-top:6px">Delete</h2></div>
+<p id="delText" style="margin:0"></p>
+<ul class="dlist" id="delList"></ul>
+<div class="field" id="delTypeWrap"><label for="delType">Type <span class="mono" id="delKey"></span> to confirm</label><input class="input mono" id="delType" autocomplete="off"></div>
+<p class="hint" style="margin:0">This cannot be undone. The change log keeps one line saying who deleted what and when.</p>
+<div class="bar"><button class="btn" type="button" id="delCancel">Cancel</button><button class="btn dangerfill" type="submit" id="delGo">Delete</button></div>
+</form>
+</dialog>
+
+<dialog id="pwDlg" aria-labelledby="pwTitle">
+<form id="pwForm" method="dialog">
+<div><div class="kicker">// account</div><h2 id="pwTitle" style="margin-top:6px">Change password</h2></div>
+<div class="field"><label for="pwOld">Current password</label><input class="input" id="pwOld" type="password" autocomplete="current-password"></div>
+<div class="field"><label for="pwNew">New password</label><input class="input" id="pwNew" type="password" autocomplete="new-password"></div>
+<div class="field"><label for="pwRep">Repeat new password</label><input class="input" id="pwRep" type="password" autocomplete="new-password"></div>
+<p class="hint" style="margin:0">Other sessions are signed out after the change.</p>
+<div class="bar"><button class="btn" type="button" id="pwCancel">Cancel</button><button class="btn primary" type="submit">Change password</button></div>
+</form>
+</dialog>
+
+<nav class="mock" aria-label="Mockup screens">
+<span class="kicker">// mockup</span>
+<a href="#sign-in" data-m="sign-in">Sign in</a>
+<a href="#projects" data-m="projects">Projects</a>
+<a href="#vg" data-m="list">Issues</a>
+<a href="#vg-4" data-m="detail">Issue</a>
+<a href="#vg-board" data-m="board">Board</a>
+<a href="#vg-members" data-m="members">Members</a>
+<a href="#dashboard" data-m="dashboard">Dashboard</a>
+<a href="#users" data-m="users">Users</a>
+<a href="#dashboard-projects" data-m="aprojects">D·Projects</a>
+<a href="#dashboard-issues" data-m="aissues">D·Issues</a>
+<span class="sep"></span>
+<button type="button" id="theme">Dark</button>
+</nav>
+
+<script>
+{
+const ME={name:'Mustafa Masetić',ini:'MM',email:'owner@veritygate.com'};
+const ST=[['backlog','Backlog'],['todo','Todo'],['in_progress','In progress'],['review','Review'],['done','Done']];
+const LBL=Object.fromEntries(ST);
+const GROUP_ORDER=['review','in_progress','todo','backlog','done'];
+
+const users=[{id:'u1',name:'Mustafa Masetić',ini:'MM',email:'owner@veritygate.com',role:'owner',active:true,created:'Dec 16'},
+{id:'u2',name:'E2E test account',ini:'E2',email:'e2e@veritygate.com',role:'member',active:true,created:'Dec 17'}];
+const members={VG:[{id:'u1',role:'owner'},{id:'u2',role:'member'}],E2E:[{id:'u1',role:'owner'},{id:'u2',role:'member'}]};
+const ROLES=[['owner','Owner'],['member','Member'],['viewer','Viewer']];
+const roleSel=(id,cur,data)=>`<select class="input" ${data}="${id}" aria-label="Role">${ROLES.map(([r,l])=>`<option value="${r}" ${r===cur?'selected':''}>${l}</option>`).join('')}</select>`;
+const projects=[{key:'VG',name:'VerityGate Task Management',desc:'The tracker itself: from the old todo app to projects, markdown issues and a kanban board.',next:16,created:'Dec 16'},
+{key:'E2E',name:'E2E sandbox',desc:'Created by Playwright runs on staging.',next:8,created:'Dec 17'}];
+
+const B4=`Back up the prod database and attachments every night to a bucket outside the VPS, and prove that a restore works before real data goes in.
+
+## Checklist
+
+- [x] Choose an S3-compatible provider outside the VPS host
+- [x] Create the bucket and a key that can only write to it
+- [ ] Initialise the restic repository from the workflow
+- [ ] Install the systemd timer on the VPS
+- [ ] Restore test prints \`integrity_check: ok\` and row counts
+
+## Nightly job
+
+\`\`\`sh
+# consistent copy of a live SQLite database
+sqlite3 /data/todo.db ".backup '/tmp/todo.db'"
+restic backup /tmp/todo.db /data/attachments --tag nightly
+restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune
+\`\`\`
+
+## Notes
+
+Keep **RESTIC_PASSWORD** in the password manager as well. Without it the backup cannot be restored.
+Retention follows the step 1 prompt: 7 daily, 4 weekly, 6 monthly.`;
+
+const issues=[
+{n:1,s:'done',t:'Assess the old todo app',b:'Read-only review of `C:\\git\\todo`: stack, data model, login, deploy.\n\n- [x] Tech stack and data model\n- [x] Login and deploy\n- [x] What to keep, what blocks the plan',u:'Dec 16'},
+{n:2,s:'done',t:'Write the foundation and migration plan',b:'Five steps, each ending with a green pipeline.\n\n## Accepted\n\n- [x] Actors in one table, rules in `decide`\n- [x] Every change logged with its author\n- [x] Subtasks are markdown checklists',u:'Dec 16'},
+{n:3,s:'review',t:'Put staging and prod behind HTTPS',b:'Caddy in front of both stacks.\n\n- [x] tasks.veritygate.com serves prod\n- [x] tasks-staging.veritygate.com serves staging\n- [x] Ports 8080 and 8081 closed to the internet\n- [ ] Check the certificates in the browser',u:'Dec 17'},
+{n:4,s:'in_progress',t:'Daily off-VPS backup with a tested restore',b:B4,u:'Dec 17'},
+{n:5,s:'review',t:'Manual approval for prod deploys',b:'GitHub environment `production` with me as the required reviewer.\n\n- [x] Environment created\n- [x] `deploy_prod` waits for approval\n- [ ] Approve the first deploy',u:'Dec 17'},
+{n:6,s:'in_progress',t:'Repo hygiene: LF endings, one pnpm and Node version',b:'- [x] `.gitattributes` with LF\n- [ ] One pnpm version everywhere\n- [ ] Node 22 in both Dockerfiles\n- [ ] Server refuses to start without `JWT_SECRET`',u:'Dec 17'},
+{n:7,s:'todo',t:'Tag the old version as a test subject',b:'Tag before step 2 so the old app can run later as a test subject.',u:'Dec 16'},
+{n:8,s:'todo',t:'New schema as migration 001',b:'Drop the old tables. One numbered SQL migration creates the new schema.',u:'Dec 16'},
+{n:9,s:'todo',t:'Domain package with decide and the role matrix',b:'`decide(state, command, actor)` returns changes or an error, and runs in Node and in the browser.',u:'Dec 16'},
+{n:10,s:'backlog',t:'Actors, memberships and the change log',b:'Every write goes through `execute(command, actor)` and adds a row to `changes`.',u:'Dec 16'},
+{n:11,s:'backlog',t:'Closed registration, owner account created at setup',b:'No public sign-up. A setup command creates the owner account before real data goes in.',u:'Dec 16'},
+{n:12,s:'backlog',t:'Sign-in and projects screens',b:'Sign in, list projects, create a project.',u:'Dec 16'},
+{n:13,s:'backlog',t:'Issue list and detail with markdown',b:'List with status filter and quick add. Detail with markdown, checklists, comments and history.',u:'Dec 16'},
+{n:14,s:'backlog',t:'Kanban board with drag and drop',b:'Columns by status. Review stands out because it waits for me.',u:'Dec 16'},
+{n:15,s:'backlog',t:'Rewrite seed scripts for the new model',b:'Seed staging with projects and issues. Never production.',u:'Dec 16'}
+].map(i=>({...i,p:'VG',key:'VG-'+i.n,comments:[],hist:[{w:'Mustafa',a:'created the issue',at:'Dec 16, 20:44'}]}));
+
+for(let n=1;n<=7;n++)issues.push({n,p:'E2E',key:'E2E-'+n,s:['todo','in_progress','done','todo','backlog','review','todo'][n-1],t:'e2e issue '+(1734412800+n*517),b:'Created by a test run.',u:'Dec 17',comments:[],hist:[{w:'E2E test account',a:'created the issue',at:'Dec 17, 06:1'+n}]});
+const log=[
+{w:'u1',a:'moved <a href="#vg-3">VG-3</a> from In progress to Review',at:'Dec 17, 10:02'},
+{w:'u1',a:'moved <a href="#vg-5">VG-5</a> from In progress to Review',at:'Dec 17, 10:02'},
+{w:'u1',a:'edited the description of <a href="#vg-4">VG-4</a>',at:'Dec 17, 09:41'},
+{w:'u1',a:'commented on <a href="#vg-4">VG-4</a>',at:'Dec 17, 09:40'},
+{w:'u2',a:'created <a href="#e2e-7">E2E-7</a> in E2E sandbox',at:'Dec 17, 06:17'},
+{w:'u2',a:'created project <a href="#e2e">E2E sandbox</a>',at:'Dec 17, 06:10'},
+{w:'u1',a:'added E2E test account to VerityGate Task Management',at:'Dec 16, 21:30'},
+{w:'u1',a:'created user E2E test account',at:'Dec 16, 21:28'},
+{w:'u1',a:'created project <a href="#vg">VerityGate Task Management</a>',at:'Dec 16, 20:40'}];
+const logAdd=a=>log.unshift({w:'u1',a,at:now()});
+let sel=new Set(),aFilter={p:'all',s:'all',q:''},delAction=null;
+const I4=issues.find(i=>i.n===4);
+I4.comments=[{w:'Mustafa',at:'Dec 17, 09:12',b:'Backblaze B2 it is. The bucket is in a different provider than the VPS, so one outage cannot take both.'},
+{w:'Mustafa',at:'Dec 17, 09:40',b:'Restore test should run against a **copy**, never the live volume.'}];
+I4.hist=[{w:'Mustafa',a:'created the issue',at:'Dec 16, 20:44'},{w:'Mustafa',a:'moved it from Todo to In progress',at:'Dec 17, 08:55'},{w:'Mustafa',a:'checked "Choose an S3-compatible provider outside the VPS host"',at:'Dec 17, 09:10'},{w:'Mustafa',a:'checked "Create the bucket and a key that can only write to it"',at:'Dec 17, 09:38'},{w:'Mustafa',a:'edited the description',at:'Dec 17, 09:41'}];
+for(const n of [3,5]){const i=issues.find(x=>x.n===n);i.hist.push({w:'Mustafa',a:'moved it from In progress to Review',at:'Dec 17, 10:02'})}
+
+let filter='all',editing=false,dragKey=null;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const now=()=>{const d=new Date();return 'Dec 17, '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+
+const ic={
+plus:'<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+list:'<svg class="i" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
+board:'<svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="11" rx="1"/></svg>',
+edit:'<svg class="i" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+check:'<svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
+sun:'<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+shield:'<svg class="i" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>',
+key:'<svg class="i" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/></svg>',
+out:'<svg class="i" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>',
+trash:'<svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>',
+chev:'<svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="m9 18 6-6-6-6"/></svg>'};
+function sIcon(s){const c='st '+(s==='review'?'review':s==='done'?'done':'');
+if(s==='backlog')return `<svg class="${c}" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.4 2.2"/></svg>`;
+if(s==='todo')return `<svg class="${c}" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
+if(s==='in_progress')return `<svg class="${c}" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4a4 4 0 0 1 0 8Z" fill="currentColor"/></svg>`;
+if(s==='review')return `<svg class="${c}" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.6" fill="currentColor"/></svg>`;
+return `<svg class="${c}" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="m5 8.2 2 2 4-4.2" fill="none" stroke="var(--bg)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`}
+const mark='<svg class="mark" viewBox="-50 -50 100 100" width="24" height="24" aria-hidden="true"><path d="M-13.29,-32.38 A35 35 0 0 0 -11.97,32.89 L-6.84,18.79 A20 20 0 0 1 -7.28,-18.63 A13.5 13.5 0 0 1 -13.29,-32.38 Z" fill="currentColor"/><path d="M13.29,-32.38 A35 35 0 0 1 11.97,32.89 L6.84,18.79 A20 20 0 0 0 7.28,-18.63 A13.5 13.5 0 0 0 13.29,-32.38 Z" fill="currentColor"/><circle cx="0" cy="-30" r="8.5" style="fill:var(--vg-dot,currentColor)"/></svg>';
+
+function inline(s){return esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2">$1</a>')}
+function hl(line){const e=esc(line);if(/^\s*#/.test(line))return `<span class="c">${e}</span>`;
+return e.replace(/(&quot;[^&]*?&quot;|&#39;[^&]*?&#39;)/g,'<span class="s">$1</span>').replace(/^(\s*)(sqlite3|restic)\b/,'$1<span class="f">$2</span>').replace(/(--[a-z-]+)/g,'<span class="k">$1</span>')}
+function md(src,interactive){const L=src.split('\n');let h='',i=0,ci=0;
+while(i<L.length){let l=L[i];
+if(/^```/.test(l)){const code=[];i++;while(i<L.length&&!/^```/.test(L[i]))code.push(L[i++]);i++;h+=`<pre><code>${code.map(hl).join('\n')}</code></pre>`;continue}
+let m=l.match(/^(#{1,3}) (.*)/);if(m){h+=`<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`;i++;continue}
+if(/^- \[[ x]\] /.test(l)){h+='<ul class="check">';while(i<L.length&&/^- \[[ x]\] /.test(L[i])){const on=L[i][3]==='x',t=L[i].slice(6);h+=`<li class="${on?'on':''}"><input type="checkbox" ${on?'checked':''} ${interactive?`data-ci="${ci}"`:'disabled'} aria-label="${esc(t)}"><span>${inline(t)}</span></li>`;ci++;i++}h+='</ul>';continue}
+if(/^- /.test(l)){h+='<ul>';while(i<L.length&&/^- /.test(L[i]))h+=`<li>${inline(L[i++].slice(2))}</li>`;h+='</ul>';continue}
+if(/^\d+\. /.test(l)){h+='<ol>';while(i<L.length&&/^\d+\. /.test(L[i]))h+=`<li>${inline(L[i++].replace(/^\d+\. /,''))}</li>`;h+='</ol>';continue}
+if(!l.trim()){i++;continue}
+const p=[];while(i<L.length&&L[i].trim()&&!/^(#{1,3} |```|- |\d+\. )/.test(L[i]))p.push(L[i++]);h+=`<p>${p.map(inline).join('<br>')}</p>`}
+return h}
+const prog=b=>{const a=b.match(/^- \[[ x]\] /gm)||[],d=b.match(/^- \[x\] /gm)||[];return a.length?{d:d.length,a:a.length}:null};
+const progHtml=b=>{const p=prog(b);return p?`<span class="prog mono">${ic.check}${p.d}/${p.a}</span>`:'<span></span>'};
+
+function nav(crumbs){return `<header class="nav"><a class="brand" href="#projects" aria-label="VerityGate Tasks, projects">${mark}VerityGate <small>tasks</small></a><div class="crumbs">${crumbs||''}</div><span class="sp"></span><a class="navlink" href="#dashboard">Dashboard</a><div class="acct"><button class="avatar" type="button" id="acctBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu">${ME.ini}</button>
+<div class="menu card" id="acctMenu" role="menu"><div class="me"><b>${ME.name}</b><span>${ME.email} · owner</span></div>
+<a href="#dashboard" role="menuitem">${ic.shield}Dashboard</a><button type="button" role="menuitem" id="pwOpen">${ic.key}Change password</button><label class="mthemes" for="thSel">${ic.sun}Theme<select class="input" id="thSel"><option>System</option><option>Light</option><option>Dark</option></select></label><hr><a href="#sign-in" role="menuitem">${ic.out}Sign out</a></div></div></header>`}
+const proj=k=>projects.find(p=>p.key===k);
+const pIssues=k=>issues.filter(i=>i.p===k);
+
+function vSignIn(){return `<main class="signin"><form class="card" id="signForm">
+<div class="brand" style="font-size:20px">${mark.replace('width="24" height="24"','width="30" height="30"')}VerityGate <small>tasks</small></div>
+<div><div class="kicker">// sign in</div><h1 style="margin-top:6px">Welcome back</h1></div>
+<div class="field"><label for="em">Email</label><input class="input" id="em" type="email" autocomplete="username" value="owner@veritygate.com"></div>
+<div class="field"><label for="pw">Password</label><input class="input" id="pw" type="password" autocomplete="current-password" value="correct-horse"></div>
+<button class="btn primary" type="submit" style="height:42px">Sign in</button>
+<p class="note">Accounts are created by the owner. There is no public sign-up.</p>
+</form></main>`}
+
+function vProjects(){const cards=projects.map(p=>{const is=pIssues(p.key),c=s=>is.filter(i=>i.s===s).length;
+return `<a class="card proj" href="#${p.key.toLowerCase()}"><div class="mono muted">${p.key}</div><h2>${esc(p.name)}</h2><p>${inline(p.desc||'No description yet.')}</p>
+<div class="stats"><span><b>${is.filter(i=>i.s!=='done').length}</b> open</span><span class="rv"><b>${c('review')}</b> in review</span><span class="muted"><b>${c('done')}</b> done</span></div></a>`}).join('');
+return nav('<b>Projects</b>')+`<main class="wrap"><div class="head"><div><div class="kicker">// projects</div><h1>Projects</h1></div><button class="btn primary" id="newBtn" type="button">${ic.plus}New project</button></div><div class="grid">${cards}</div></main>`}
+
+function tabs(k,cur){const l=k.toLowerCase();return `<nav class="tabs" aria-label="Views"><a href="#${l}" ${cur==='list'?'aria-current="page"':''}>${ic.list}List</a><a href="#${l}-board" ${cur==='board'?'aria-current="page"':''}>${ic.board}Board</a><a href="#${l}-members" ${cur==='members'?'aria-current="page"':''}><svg class="i" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Members</a></nav>`}
+function vMembers(k){const p=proj(k),ms=members[k]||(members[k]=[]);const u=id=>users.find(x=>x.id===id);
+const rows=ms.map(m=>{const x=u(m.id);return `<tr><td><div class="who2"><span class="avatar">${x.ini}</span><div><b>${esc(x.name)}</b><span>${esc(x.email)}</span></div></div></td><td>${roleSel(m.id,m.role,'data-mr')}</td><td style="text-align:right"><button class="btn ghost danger" type="button" data-rm="${m.id}">Remove</button></td></tr>`}).join('');
+const free=users.filter(x=>x.active&&!ms.some(m=>m.id===x.id));
+return nav(crumbsFor(p))+`<main class="wrap"><div class="head"><div><div class="kicker">// ${p.key.toLowerCase()} · members</div><h1>${esc(p.name)}</h1></div></div>${tabs(k,'members')}
+<div class="card" style="overflow-x:auto"><table class="tbl"><thead><tr><th>Member</th><th>Role in this project</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+<form class="addrow" id="addM">${free.length?`<label for="amU" style="position:absolute;left:-9999px">User</label><select class="input" id="amU">${free.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>${roleSel('amR','member','id')}<button class="btn primary" type="submit">${ic.plus}Add member</button>`:'<span class="muted">Every active user is already a member. Create users under Users.</span>'}</form></div>
+<p class="hint">A project role overrides the global role inside this project. Owners manage members.</p></main>`}
+function vUsers(){const rows=users.map(x=>`<tr><td><div class="who2"><span class="avatar">${x.ini}</span><div><b>${esc(x.name)}</b><span>${esc(x.email)}</span></div></div></td><td>${roleSel(x.id,x.role,'data-ur')}</td><td>${x.active?'<span class="pill">active</span>':'<span class="pill">deactivated</span>'}</td><td class="mono muted">${x.created}</td><td style="text-align:right">${x.id==='u1'?'<span class="muted" style="font-size:13px">You</span>':`<button class="btn ghost ${x.active?'danger':''}" type="button" data-ua="${x.id}">${x.active?'Deactivate':'Reactivate'}</button>`}</td></tr>`).join('');
+return nav(aCrumbs('Users'))+`<main class="wrap">${aHead('users','<button class="btn primary" type="button" id="newUser">'+ic.plus+'New user</button>')}
+<div class="card" style="overflow-x:auto"><table class="tbl"><thead><tr><th>User</th><th>Global role</th><th>Status</th><th>Created</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+<p class="hint">There is no public sign-up. Only owners create accounts here; a deactivated user cannot sign in and keeps their history.</p><p class="sample">Sample data.</p></main>`}
+function aCrumbs(last){return last?`<a href="#dashboard">Dashboard</a>${ic.chev}<b>${last}</b>`:'<b>Dashboard</b>'}
+function aHead(cur,action){const t=[['dashboard','Overview'],['users','Users'],['dashboard-projects','Projects'],['dashboard-issues','Issues']];
+return `<div class="head"><div><div class="kicker">// dashboard</div><h1>Dashboard</h1></div>${action||''}</div><nav class="tabs" aria-label="Dashboard sections">${t.map(([h,l])=>`<a href="#${h}" ${h===cur?'aria-current="page"':''}>${l}</a>`).join('')}</nav>`}
+const uById=id=>users.find(x=>x.id===id);
+function vDashboard(){const act=users.filter(u=>u.active).length,open=issues.filter(i=>i.s!=='done').length,rv=issues.filter(i=>i.s==='review').length,today=log.filter(l=>l.at.startsWith('Dec 17')).length;
+const k=(h,v,l,c)=>`<a class="card kpi ${c||''}" href="#${h}"><span class="v">${v}</span><span class="l">${l}</span></a>`;
+return nav(aCrumbs())+`<main class="wrap">${aHead('dashboard')}<div class="kpis">${k('users',act,`active users of ${users.length}`)}${k('dashboard-projects',projects.length,'projects')}${k('dashboard-issues',open,`open issues of ${issues.length}`)}${k('dashboard-issues',rv,'in review','rv')}${k('dashboard',today,'changes today')}</div>
+<div class="card"><h3>Recent changes</h3><ul class="chg">${log.slice(0,10).map(l=>{const u=uById(l.w);return `<li><span class="avatar">${u.ini}</span><span><b>${esc(u.name)}</b> ${l.a}</span><time>${l.at}</time></li>`}).join('')}</ul></div>
+<p class="hint">Every change has an author, human or agent. This list reads the same change log that issue history uses.</p></main>`}
+function vAProjects(){const rows=projects.map(p=>{const is=pIssues(p.key),last=log.find(l=>l.a.includes(p.name)||l.a.includes('#'+p.key.toLowerCase()+'-'));
+return `<tr><td><div><span class="mono muted">${p.key}</span> <a href="#${p.key.toLowerCase()}"><b>${esc(p.name)}</b></a></div></td><td class="mono">${is.filter(i=>i.s!=='done').length} / ${is.length}</td><td class="mono">${(members[p.key]||[]).length}</td><td class="mono muted">${p.created||'Dec 17'}</td><td class="mono muted">${last?last.at:'—'}</td>
+<td style="text-align:right;white-space:nowrap"><a class="btn ghost" href="#${p.key.toLowerCase()}-members">Members</a><button class="btn ghost danger" type="button" data-dp="${p.key}">${ic.trash}Delete</button></td></tr>`}).join('');
+return nav(aCrumbs('Projects'))+`<main class="wrap">${aHead('dashboard-projects')}<div class="card" style="overflow-x:auto"><table class="tbl"><thead><tr><th>Project</th><th>Open / all issues</th><th>Members</th><th>Created</th><th>Last change</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="6" class="muted">No projects.</td></tr>'}</tbody></table></div>
+<p class="hint">Deleting a project deletes its issues, comments and memberships.</p></main>`}
+function aList(){const q=aFilter.q.toLowerCase();return issues.filter(i=>(aFilter.p==='all'||i.p===aFilter.p)&&(aFilter.s==='all'||i.s===aFilter.s)&&(!q||i.t.toLowerCase().includes(q)||i.key.toLowerCase().includes(q))).sort((a,b)=>a.p===b.p?b.n-a.n:a.p.localeCompare(b.p))}
+function vAIssues(){const L=aList();for(const k of [...sel])if(!issues.some(i=>i.key===k))sel.delete(k);
+const all=L.length&&L.every(i=>sel.has(i.key));
+const rows=L.map(i=>`<tr><td><input type="checkbox" data-sel="${i.key}" ${sel.has(i.key)?'checked':''} aria-label="Select ${i.key}"></td><td class="mono muted"><a href="#${i.key.toLowerCase()}">${i.key}</a></td><td class="t">${esc(i.t)}</td><td>${esc(proj(i.p).name)}</td><td><span style="display:inline-flex;align-items:center;gap:6px">${sIcon(i.s)}${LBL[i.s]}</span></td><td class="muted">${esc(i.hist[0].w)}</td><td class="mono muted">${i.u}</td></tr>`).join('');
+const bulk=sel.size?`<div class="bulk"><b>${sel.size} selected</b><button class="btn ghost" type="button" id="selClear">Clear</button><span class="sp"></span><button class="btn dangerfill" type="button" id="selDel">${ic.trash}Delete selected</button></div>`:'';
+return nav(aCrumbs('Issues'))+`<main class="wrap">${aHead('dashboard-issues')}
+<form class="ftools" id="aF" role="search"><input class="input" type="search" id="aQ" placeholder="Search title or key" value="${esc(aFilter.q)}" aria-label="Search issues">
+<select class="input" id="aP" aria-label="Project"><option value="all">All projects</option>${projects.map(p=>`<option value="${p.key}" ${aFilter.p===p.key?'selected':''}>${esc(p.name)}</option>`).join('')}</select>
+<select class="input" id="aS" aria-label="Status"><option value="all">All statuses</option>${ST.map(([s,l])=>`<option value="${s}" ${aFilter.s===s?'selected':''}>${l}</option>`).join('')}</select></form>
+<div class="card" style="overflow-x:auto">${bulk}<table class="tbl"><thead><tr><th style="width:44px"><input type="checkbox" id="selAll" ${all?'checked':''} aria-label="Select all shown"></th><th>Key</th><th>Title</th><th>Project</th><th>Status</th><th>Created by</th><th>Updated</th></tr></thead><tbody>${rows||'<tr><td colspan="7" class="muted">No issues match.</td></tr>'}</tbody></table></div>
+<p class="hint">${L.length} of ${issues.length} issues shown. Select across projects and delete in one go.</p></main>`}
+function askDelete(o){delAction=o.run;$('#delKick').textContent='// delete '+o.kind;$('#delTitle').textContent=o.title;$('#delText').textContent=o.text;
+$('#delList').innerHTML=(o.items||[]).map(x=>`<li>${x}</li>`).join('');$('#delList').hidden=!(o.items||[]).length;
+$('#delTypeWrap').hidden=!o.typeKey;$('#delKey').textContent=o.typeKey||'';$('#delType').value='';$('#delGo').textContent=o.btn;$('#delGo').disabled=!!o.typeKey;$('#delGo').dataset.k=o.typeKey||'';
+$('#delDlg').showModal();(o.typeKey?$('#delType'):$('#delCancel')).focus()}
+function delIssues(keys){const ks=new Set(keys);for(let n=issues.length-1;n>=0;n--)if(ks.has(issues[n].key))issues.splice(n,1);keys.forEach(k=>sel.delete(k))}
+function phead(p,cur){return `<div class="head"><div><div class="kicker">// ${p.key.toLowerCase()} · ${cur==='list'?'issues':'board'}</div><h1>${esc(p.name)}</h1></div></div>`+tabs(p.key,cur)}
+function crumbsFor(p,last){return `<a href="#projects">Projects</a>${ic.chev}${last?`<a href="#${p.key.toLowerCase()}">${esc(p.name)}</a>${ic.chev}<b>${last}</b>`:`<b>${esc(p.name)}</b>`}`}
+
+function vList(k){const p=proj(k),is=pIssues(k);
+const chips=[['all','All',is.length],...ST.map(([s,l])=>[s,l,is.filter(i=>i.s===s).length])].map(([s,l,n])=>`<button class="chip" type="button" data-f="${s}" aria-pressed="${filter===s}">${s!=='all'?sIcon(s):''}${l}<span class="n">${n}</span></button>`).join('');
+const qs=filter==='all'?'todo':filter;
+const quick=`<form class="quick" id="quick"><label class="sr" for="qa" style="position:absolute;left:-9999px">New issue title</label><input class="input" id="qa" placeholder="Add an issue, press Enter" autocomplete="off"><select class="input" id="qs" aria-label="Status for the new issue">${ST.map(([s,l])=>`<option value="${s}" ${s===qs?'selected':''}>${l}</option>`).join('')}</select><button class="btn" type="submit">${ic.plus}Add</button></form>`;
+let body;
+if(!is.length)body=`<div class="card empty"><div class="kicker">// empty</div><h2>No issues yet</h2><p>Type a title above and press Enter. The first issue becomes <span class="mono">${p.key}-1</span>.</p></div>`;
+else{const groups=(filter==='all'?GROUP_ORDER:[filter]).map(s=>{const g=is.filter(i=>i.s===s).sort((a,b)=>b.n-a.n);if(!g.length&&filter==='all')return'';
+const head=`<div class="ghead ${s==='review'?'review':''}">${sIcon(s)}${LBL[s]}<span class="n">${g.length}</span>${s==='review'&&g.length?'<span class="wait">waits for you</span>':''}</div>`;
+return `<section class="group">${head}${g.length?`<ul class="rows card">${g.map(i=>`<li><a class="row" href="#${i.key.toLowerCase()}">${sIcon(i.s)}<span class="mono muted">${i.key}</span><span class="t">${esc(i.t)}</span>${progHtml(i.b)}<span class="d mono">${i.u}</span></a></li>`).join('')}</ul>`:`<div class="card empty" style="padding:28px"><p>No issues in ${LBL[s]}.</p></div>`}</section>`}).join('');body=groups}
+return nav(crumbsFor(p))+`<main class="wrap">${phead(p,'list')}<div class="filters" role="group" aria-label="Filter by status">${chips}</div>${quick}${body}</main>`}
+
+function vDetail(key){const i=issues.find(x=>x.key===key);if(!i)return vProjects();const p=proj(i.p);
+const main=editing?`<form class="editor" id="edForm"><div class="field"><label for="edT">Title</label><input class="input" id="edT" value="${esc(i.t)}" style="font-family:'Space Grotesk';font-weight:700;font-size:20px;height:46px"></div>
+<div class="field"><label for="edB">Description <span class="muted" style="font-weight:400">markdown</span></label><textarea class="input" id="edB" rows="18">${esc(i.b)}</textarea></div>
+<div class="bar"><span class="hint" style="margin-right:auto">Headings, lists, <span class="mono">- [ ]</span> checklists, <span class="mono">\`code\`</span> and fenced code blocks.</span><button class="btn" type="button" id="edCancel">Cancel</button><button class="btn primary" type="submit">Save</button></div></form>`
+:`<div class="dtop"><div><div class="mono muted" style="margin-bottom:6px">${i.key}</div><h1>${esc(i.t)}</h1></div><div style="display:flex;gap:8px"><button class="btn" type="button" id="edBtn">${ic.edit}Edit</button><button class="btn ghost danger" type="button" id="isDel" aria-label="Delete issue">${ic.trash}</button></div></div><article class="md" id="body">${md(i.b,true)}</article>`;
+const comments=`<section class="sec" aria-labelledby="cmH"><h2 id="cmH">Comments <span class="n">${i.comments.length}</span></h2>
+${i.comments.map(c=>`<div class="comment"><span class="avatar">MM</span><div><div class="who">${c.w}<span>${c.at}</span></div><div class="md">${md(c.b,false)}</div></div></div>`).join('')}
+<form class="compose" id="cmForm"><label for="cmB" style="position:absolute;left:-9999px">Comment</label><textarea class="input" id="cmB" rows="3" placeholder="Write a comment in markdown"></textarea><div class="bar"><span class="hint">Markdown works here too.</span><button class="btn primary" type="submit">Comment</button></div></form></section>`;
+const side=`<aside class="side"><div class="card props">
+<div class="prop"><label class="l" for="stSel">Status</label><select class="input" id="stSel">${ST.map(([s,l])=>`<option value="${s}" ${s===i.s?'selected':''}>${l}</option>`).join('')}</select></div>
+<div class="prop"><span class="l">Assignee</span><span style="display:flex;align-items:center;gap:8px"><span class="avatar" style="width:24px;height:24px;font-size:10px">MM</span>Mustafa</span></div>
+<div class="prop"><span class="l">Checklist</span>${progHtml(i.b)||'<span class="muted">None</span>'}</div>
+<div class="prop"><span class="l">Project</span><a href="#${p.key.toLowerCase()}">${esc(p.name)}</a></div>
+<div class="prop"><span class="l">Created</span><span class="mono">${i.hist[0].at}</span></div>
+</div>
+<div class="card"><h3>History</h3><ul class="hist">${i.hist.slice().reverse().map(h=>`<li><span class="dotc"></span><div><b>${h.w}</b> ${esc(h.a)}<time>${h.at}</time></div></li>`).join('')}</ul></div></aside>`;
+return nav(crumbsFor(p,i.key))+`<main class="wrap"><div class="detail"><div>${main}${editing?'':comments}</div>${side}</div></main>`}
+
+function vBoard(k){const p=proj(k),is=pIssues(k);
+const cols=ST.map(([s,l])=>{const g=is.filter(i=>i.s===s).sort((a,b)=>b.n-a.n);
+return `<section class="col ${s==='review'?'review':''}" data-s="${s}" aria-label="${l}"><div class="chead">${sIcon(s)}${l}<span class="n">${g.length}</span></div>${s==='review'?'<div class="sub">waits for you</div>':''}
+${g.map(i=>`<a class="card kc" draggable="true" data-k="${i.key}" href="#${i.key.toLowerCase()}"><span class="mono muted">${i.key}</span><span class="t">${esc(i.t)}</span><span class="m">${progHtml(i.b)}<span class="mono">${i.u}</span></span></a>`).join('')}</section>`}).join('');
+return nav(crumbsFor(p))+`<main class="wrap" style="max-width:1440px">${phead(p,'board')}<div class="board">${cols}</div><p class="hint">Drag a card to another column to change its status.</p></main>`}
+
+function move(i,s){if(i.s===s)return;i.hist.push({w:'Mustafa',a:`moved it from ${LBL[i.s]} to ${LBL[s]}`,at:now()});i.s=s;i.u='Dec 17'}
+
+function render(){const h=(location.hash||'#sign-in').slice(1);let v,m;
+const pk=projects.map(p=>p.key.toLowerCase());
+if(h==='sign-in'||!h){v=vSignIn();m='sign-in'}
+else if(h==='projects'){v=vProjects();m='projects'}
+else if(pk.includes(h)){v=vList(h.toUpperCase());m='list'}
+else if(h==='users'){v=vUsers();m='users'}
+else if(h==='dashboard'){v=vDashboard();m='dashboard'}
+else if(h==='dashboard-projects'){v=vAProjects();m='aprojects'}
+else if(h==='dashboard-issues'){v=vAIssues();m='aissues'}
+else if(h.endsWith('-members')&&pk.includes(h.slice(0,-8))){v=vMembers(h.slice(0,-8).toUpperCase());m='members'}
+else if(h.endsWith('-board')&&pk.includes(h.slice(0,-6))){v=vBoard(h.slice(0,-6).toUpperCase());m='board'}
+else if(/^[a-z]+-\d+$/.test(h)){v=vDetail(h.toUpperCase());m='detail'}
+else{v=vProjects();m='projects'}
+$('#app').innerHTML=v;
+document.querySelectorAll('.mock [data-m]').forEach(a=>{if(a.dataset.m===m)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+bind(h)}
+
+function bind(h){
+document.querySelectorAll('.navlink').forEach(a=>{if(h==='users'||h.startsWith('dashboard'))a.setAttribute('aria-current','page')});
+$('#acctBtn')?.addEventListener('click',e=>{e.stopPropagation();const m=$('#acctMenu'),o=m.classList.toggle('open');$('#acctBtn').setAttribute('aria-expanded',o)});
+$('#thSel')?.addEventListener('change',e=>{const v=e.target.value;root.dataset.theme=v==='System'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):v.toLowerCase()});
+$('#pwOpen')?.addEventListener('click',()=>{$('#acctMenu').classList.remove('open');$('#pwForm').reset();$('#pwDlg').showModal();$('#pwOld').focus()});
+document.querySelectorAll('[data-dp]').forEach(b=>b.addEventListener('click',()=>{const p=proj(b.dataset.dp),n=pIssues(p.key).length;
+askDelete({kind:'project',title:`Delete ${p.name}?`,text:`This deletes the project, its ${n} issue${n===1?'':'s'}, their comments and ${(members[p.key]||[]).length} memberships.`,typeKey:p.key,btn:'Delete project',
+run:()=>{delIssues(pIssues(p.key).map(i=>i.key));projects.splice(projects.indexOf(p),1);delete members[p.key];logAdd(`deleted project ${esc(p.name)} with ${n} issues`)}})}));
+const rer=()=>{const f=document.activeElement?.id;render();if(f&&$('#'+f)){const el=$('#'+f);el.focus();if(el.type==='search'){const v=el.value;el.setSelectionRange(v.length,v.length)}}};
+$('#aQ')?.addEventListener('input',e=>{aFilter.q=e.target.value;rer()});
+$('#aP')?.addEventListener('change',e=>{aFilter.p=e.target.value;rer()});
+$('#aS')?.addEventListener('change',e=>{aFilter.s=e.target.value;rer()});
+$('#aF')?.addEventListener('submit',e=>e.preventDefault());
+document.querySelectorAll('[data-sel]').forEach(c=>c.addEventListener('change',()=>{c.checked?sel.add(c.dataset.sel):sel.delete(c.dataset.sel);render()}));
+$('#selAll')?.addEventListener('change',e=>{aList().forEach(i=>e.target.checked?sel.add(i.key):sel.delete(i.key));render()});
+$('#selClear')?.addEventListener('click',()=>{sel.clear();render()});
+$('#selDel')?.addEventListener('click',()=>{const ks=[...sel];askDelete({kind:'issues',title:`Delete ${ks.length} issue${ks.length===1?'':'s'}?`,text:'These issues and their comments are deleted:',items:ks.map(k=>`<span class="mono">${k}</span> ${esc(issues.find(i=>i.key===k).t)}`),btn:`Delete ${ks.length} issue${ks.length===1?'':'s'}`,
+run:()=>{delIssues(ks);logAdd(`deleted ${ks.length} issue${ks.length===1?'':'s'}: ${ks.join(', ')}`)}})});
+$('#isDel')?.addEventListener('click',()=>{const i=issues.find(x=>x.key===h.toUpperCase());askDelete({kind:'issue',title:`Delete ${i.key}?`,text:`“${i.t}” and its ${i.comments.length} comment${i.comments.length===1?'':'s'} are deleted.`,btn:'Delete issue',
+run:()=>{delIssues([i.key]);logAdd(`deleted ${i.key} “${esc(i.t)}”`);location.hash=i.p.toLowerCase()}})});
+$('#newUser')?.addEventListener('click',()=>{$('#nuForm').reset();$('#newUserDlg').showModal();$('#nuName').focus()});
+document.querySelectorAll('[data-ur]').forEach(s=>s.addEventListener('change',()=>{users.find(x=>x.id===s.dataset.ur).role=s.value}));
+document.querySelectorAll('[data-ua]').forEach(b=>b.addEventListener('click',()=>{const x=users.find(y=>y.id===b.dataset.ua);x.active=!x.active;render()}));
+const pk2=h.endsWith('-members')?h.slice(0,-8).toUpperCase():null;
+document.querySelectorAll('[data-mr]').forEach(s=>s.addEventListener('change',()=>{members[pk2].find(m=>m.id===s.dataset.mr).role=s.value}));
+document.querySelectorAll('[data-rm]').forEach(b=>b.addEventListener('click',()=>{members[pk2]=members[pk2].filter(m=>m.id!==b.dataset.rm);render()}));
+$('#addM')?.addEventListener('submit',e=>{e.preventDefault();if(!$('#amU'))return;members[pk2].push({id:$('#amU').value,role:$('#amR').value});render()});
+$('#signForm')?.addEventListener('submit',e=>{e.preventDefault();location.hash='projects'});
+$('#newBtn')?.addEventListener('click',()=>{$('#npForm').reset();$('#npEx').textContent='VB-1';$('#newProject').showModal();$('#npName').focus()});
+document.querySelectorAll('[data-f]').forEach(b=>b.addEventListener('click',()=>{filter=b.dataset.f;render()}));
+$('#quick')?.addEventListener('submit',e=>{e.preventDefault();const t=$('#qa').value.trim();if(!t)return;const k=h.toUpperCase(),p=proj(k);
+const n=p.next++;issues.push({n,p:k,key:k+'-'+n,s:$('#qs').value,t,b:'',u:'Dec 17',comments:[],hist:[{w:'Mustafa',a:'created the issue',at:now()}]});
+filter=filter==='all'||filter===$('#qs').value?filter:'all';render();$('#qa').focus()});
+$('#edBtn')?.addEventListener('click',()=>{editing=true;render();$('#edB').focus()});
+$('#edCancel')?.addEventListener('click',()=>{editing=false;render()});
+$('#edForm')?.addEventListener('submit',e=>{e.preventDefault();const i=issues.find(x=>x.key===h.toUpperCase());const t=$('#edT').value.trim(),b=$('#edB').value;
+if(t&&t!==i.t){i.hist.push({w:'Mustafa',a:'renamed the issue',at:now()});i.t=t}if(b!==i.b){i.hist.push({w:'Mustafa',a:'edited the description',at:now()});i.b=b}editing=false;render()});
+document.querySelectorAll('#body input[data-ci]').forEach(cb=>cb.addEventListener('change',()=>{const i=issues.find(x=>x.key===h.toUpperCase());let c=-1;const idx=+cb.dataset.ci;
+i.b=i.b.split('\n').map(l=>{if(/^- \[[ x]\] /.test(l)&&++c===idx){i.hist.push({w:'Mustafa',a:`${cb.checked?'checked':'unchecked'} "${l.slice(6)}"`,at:now()});return '- ['+(cb.checked?'x':' ')+'] '+l.slice(6)}return l}).join('\n');render()}));
+$('#stSel')?.addEventListener('change',e=>{const i=issues.find(x=>x.key===h.toUpperCase());move(i,e.target.value);render()});
+$('#cmForm')?.addEventListener('submit',e=>{e.preventDefault();const b=$('#cmB').value.trim();if(!b)return;const i=issues.find(x=>x.key===h.toUpperCase());i.comments.push({w:'Mustafa',at:now(),b});i.hist.push({w:'Mustafa',a:'commented',at:now()});render()});
+document.querySelectorAll('.kc').forEach(c=>{c.addEventListener('dragstart',e=>{dragKey=c.dataset.k;c.classList.add('drag');e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',dragKey)});c.addEventListener('dragend',()=>c.classList.remove('drag'))});
+document.querySelectorAll('.col').forEach(col=>{col.addEventListener('dragover',e=>{e.preventDefault();col.classList.add('over')});col.addEventListener('dragleave',e=>{if(!col.contains(e.relatedTarget))col.classList.remove('over')});
+col.addEventListener('drop',e=>{e.preventDefault();col.classList.remove('over');const i=issues.find(x=>x.key===dragKey);if(i)move(i,col.dataset.s);dragKey=null;render()})})}
+
+$('#npName').addEventListener('input',e=>{const k=e.target.value.split(/\s+/).filter(Boolean).map(w=>w[0]).join('').toUpperCase().slice(0,4)||'VB';$('#npKey').value=k;$('#npEx').textContent=k+'-1'});
+$('#npKey').addEventListener('input',e=>{$('#npEx').textContent=(e.target.value.toUpperCase()||'VB')+'-1'});
+$('#nuCancel').addEventListener('click',()=>$('#newUserDlg').close());
+$('#nuForm').addEventListener('submit',e=>{e.preventDefault();const n=$('#nuName').value.trim(),em=$('#nuEmail').value.trim();if(!n||!em)return;
+users.push({id:'u'+(users.length+1),name:n,ini:n.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase(),email:em,role:$('#nuRole').value,active:true,created:'Dec 17'});$('#newUserDlg').close();render()});
+$('#npCancel').addEventListener('click',()=>$('#newProject').close());
+$('#npForm').addEventListener('submit',e=>{e.preventDefault();const name=$('#npName').value.trim(),key=$('#npKey').value.trim().toUpperCase().replace(/[^A-Z]/g,'');if(!name||!key||proj(key))return;
+projects.push({key,name,desc:$('#npDesc').value.trim(),next:1});$('#newProject').close();filter='all';location.hash=key.toLowerCase()});
+
+document.addEventListener('click',e=>{const m=$('#acctMenu');if(m&&!e.target.closest('.acct')){m.classList.remove('open');$('#acctBtn')?.setAttribute('aria-expanded','false')}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#acctMenu')?.classList.remove('open')});
+$('#delType').addEventListener('input',e=>{$('#delGo').disabled=e.target.value.trim().toUpperCase()!==$('#delGo').dataset.k});
+$('#delCancel').addEventListener('click',()=>$('#delDlg').close());
+$('#delForm').addEventListener('submit',e=>{e.preventDefault();if($('#delGo').disabled)return;$('#delDlg').close();const r=delAction;delAction=null;r&&r();render()});
+$('#pwCancel').addEventListener('click',()=>$('#pwDlg').close());
+$('#pwForm').addEventListener('submit',e=>{e.preventDefault();$('#pwDlg').close()});
+const root=document.documentElement;
+const setT=t=>{root.dataset.theme=t;$('#theme').textContent=t==='dark'?'Light':'Dark';$('#theme').setAttribute('aria-label','Switch to '+(t==='dark'?'light':'dark')+' theme')};
+setT(root.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+$('#theme').addEventListener('click',()=>setT(root.dataset.theme==='dark'?'light':'dark'));
+new MutationObserver(()=>{$('#theme').textContent=root.dataset.theme==='dark'?'Light':'Dark'}).observe(root,{attributes:true,attributeFilter:['data-theme']});
+if(new URLSearchParams(location.search).has('shot'))document.body.classList.add('shot');
+addEventListener('hashchange',()=>{editing=false;render();scrollTo(0,0)});
+render();
+}
+</script>
+</body>
+</html>

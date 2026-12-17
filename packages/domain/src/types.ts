@@ -17,6 +17,12 @@ export type WorkflowCategory = (typeof workflowCategories)[number];
 export const themeChoices = ["light", "dark", "system"] as const;
 export type ThemeChoice = (typeof themeChoices)[number];
 
+export const priorities = ["none", "low", "medium", "high", "urgent"] as const;
+export type Priority = (typeof priorities)[number];
+
+export const labelColors = ["gray", "brown", "green", "teal", "blue", "purple"] as const;
+export type LabelColor = (typeof labelColors)[number];
+
 export interface Actor {
   id: string;
   kind: ActorKind;
@@ -43,6 +49,18 @@ export interface User {
   actorId: string;
   email: string;
   theme: ThemeChoice;
+  active: boolean;
+}
+
+export const credentialTypes = ["password", "passkey", "totp", "cert", "api_token"] as const;
+export type CredentialType = (typeof credentialTypes)[number];
+
+export interface Credential {
+  id: string;
+  actorId: string;
+  type: CredentialType;
+  createdAt: string;
+  lastUsedAt: string | null;
 }
 
 export interface Project {
@@ -73,6 +91,7 @@ export interface Issue {
   stateId: string;
   assigneeActorId: string | null;
   parentIssueId: string | null;
+  priority: Priority;
   rank: number;
   createdBy: string;
   createdAt: string;
@@ -89,13 +108,43 @@ export interface Comment {
   editedAt: string | null;
 }
 
+export interface Label {
+  id: string;
+  projectId: string;
+  name: string;
+  color: LabelColor;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface IssueLabel {
+  issueId: string;
+  labelId: string;
+}
+
+export interface Attachment {
+  id: string;
+  issueId: string;
+  uploaderActorId: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  storageKey: string;
+  createdAt: string;
+}
+
 export interface DomainState {
   actors: Actor[];
   users: User[];
+  credentials: Credential[];
+  memberships: Membership[];
   projects: Project[];
   workflowStates: WorkflowState[];
   issues: Issue[];
-  comments?: Comment[];
+  comments: Comment[];
+  labels: Label[];
+  issueLabels: IssueLabel[];
+  attachments: Attachment[];
 }
 
 export interface ChangeRecord {

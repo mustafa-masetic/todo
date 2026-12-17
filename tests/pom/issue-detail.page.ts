@@ -13,7 +13,7 @@ export class IssueDetailPage {
 
   async expectMarkdownRendered(heading: string) {
     await expect(this.page.getByRole("heading", { name: heading })).toBeVisible();
-    await expect(this.page.locator(".markdown .code-keyword").first()).toBeVisible();
+    await expect(this.page.locator(".md .code-keyword").first()).toBeVisible();
   }
 
   async toggleChecklistItem(index: number) {

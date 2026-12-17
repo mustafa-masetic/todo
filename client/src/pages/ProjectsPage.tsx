@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { canCreateProjects, projectCreatePayloadSchema } from "@veritygate/domain";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ulid } from "ulid";
 import { listProjects } from "../api";
 import { Markdown } from "../components/Markdown";
+import { PlusIcon } from "../components/Icons";
 import { domainStateFrom, makeCommand, useDomainCommand } from "../lib/commands";
 import { actorContextFromUser, useMe } from "../lib/session";
 
@@ -14,9 +15,7 @@ function suggestKey(name: string): string {
     .filter(Boolean)
     .map((word) => word[0]?.toUpperCase() ?? "");
   let key = words.join("").slice(0, 5);
-  if (key.length < 2) {
-    key = name.replace(/[^A-Za-z]/g, "").slice(0, 5).toUpperCase();
-  }
+  if (key.length < 2) key = name.replace(/[^A-Za-z]/g, "").slice(0, 5).toUpperCase();
   return key.length >= 2 ? key : "";
 }
 
@@ -45,18 +44,18 @@ export function ProjectsPage() {
     createCommand.reset();
   }
 
-  function createProject() {
+  function submitProject(event: FormEvent) {
+    event.preventDefault();
     if (!me.data || !keyValid || !name.trim()) return;
-    const command = makeCommand("project.create", {
-      projectId: ulid(),
-      stateIds: [ulid(), ulid(), ulid(), ulid(), ulid()],
-      key,
-      name: name.trim(),
-      descriptionMd
-    });
     createCommand.mutate(
       {
-        command,
+        command: makeCommand("project.create", {
+          projectId: ulid(),
+          stateIds: [ulid(), ulid(), ulid(), ulid(), ulid(), ulid()],
+          key,
+          name: name.trim(),
+          descriptionMd
+        }),
         user: me.data,
         state: domainStateFrom({ user: me.data, projects })
       },
@@ -70,14 +69,15 @@ export function ProjectsPage() {
   }
 
   return (
-    <div className="content-narrow" data-test-id="projects-page">
-      <div className="page-heading">
+    <div data-test-id="projects-page">
+      <div className="head">
         <div>
-          <span className="kicker">// projects</span>
+          <div className="kicker">// projects</div>
           <h1>Projects</h1>
         </div>
         {canCreateProjects(actorContextFromUser(me.data)) ? (
-          <button className="button button-primary" type="button" data-test-id="new-project-button" onClick={() => setDialogOpen(true)}>
+          <button className="btn primary" type="button" data-test-id="new-project-button" onClick={() => setDialogOpen(true)}>
+            <PlusIcon />
             New project
           </button>
         ) : null}
@@ -86,38 +86,32 @@ export function ProjectsPage() {
       {projectsQuery.isLoading ? <p className="muted">Loading projects…</p> : null}
       {projectsQuery.error ? <p className="form-error">{projectsQuery.error.message}</p> : null}
       {!projectsQuery.isLoading && projects.length === 0 ? (
-        <section className="empty-state" data-test-id="projects-empty">
+        <section className="card empty" data-test-id="projects-empty">
+          <div className="kicker">// empty</div>
           <h2>No projects yet</h2>
-          <p>Create the first project. It starts with an empty issue list and the five default states.</p>
+          <p>Create the first project. It starts with an empty issue list and the six default states.</p>
         </section>
       ) : null}
 
-      <div className="project-grid">
+      <div className="grid">
         {projects.map((project) => {
-          const open = project.counts.backlog + project.counts.todo + project.counts.in_progress;
+          const open = project.counts.backlog + project.counts.todo + project.counts.in_progress + project.counts.review;
           return (
-            <Link
-              className="project-card clickable-card"
-              data-test-id={`project-card-${project.key}`}
-              key={project.id}
-              to={`/projects/${project.key}`}
-            >
-              <div className="project-card-top">
-                <span className="issue-key">{project.key}</span>
-                <h2>{project.name}</h2>
-              </div>
+            <Link className="card proj" data-test-id={`project-card-${project.key}`} key={project.id} to={`/projects/${project.key}`}>
+              <div className="mono muted">{project.key}</div>
+              <h2>{project.name}</h2>
               <div className="project-description">
-                {project.descriptionMd ? <Markdown body={project.descriptionMd} compact /> : <span className="muted">No description</span>}
+                {project.descriptionMd ? <Markdown body={project.descriptionMd} compact /> : <p>No description yet.</p>}
               </div>
-              <div className="count-row" aria-label="Project counts">
+              <div className="stats" aria-label="Project counts">
                 <span>
-                  <strong>{open}</strong> open
+                  <b>{open}</b> open
                 </span>
-                <span>
-                  <strong>{project.counts.review}</strong> in review
+                <span className="rv">
+                  <b>{project.counts.review}</b> in review
                 </span>
-                <span>
-                  <strong>{project.counts.done}</strong> done
+                <span className="muted">
+                  <b>{project.counts.done}</b> done
                 </span>
               </div>
             </Link>
@@ -128,60 +122,71 @@ export function ProjectsPage() {
       {dialogOpen ? (
         <div className="modal-backdrop" data-test-id="new-project-dialog">
           <section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="new-project-title">
-            <div className="modal-heading">
+            <form className="modal-form" onSubmit={submitProject}>
               <div>
-                <span className="kicker">// new project</span>
-                <h2 id="new-project-title">New project</h2>
+                <div className="kicker">// new project</div>
+                <h2 id="new-project-title">Create a project</h2>
               </div>
-              <button className="icon-button" type="button" data-test-id="close-new-project" onClick={closeDialog} aria-label="Close">
-                ×
-              </button>
-            </div>
-            <div className="form-stack">
               <label className="field">
                 <span>Name</span>
-                <input data-test-id="project-name-input" value={name} onChange={(event) => updateName(event.target.value)} autoFocus />
-              </label>
-              <label className="field">
-                <span>Key</span>
                 <input
-                  data-test-id="project-key-input"
-                  value={key}
-                  onChange={(event) => {
-                    setKey(event.target.value.toUpperCase());
-                    setKeyEdited(true);
-                  }}
-                  maxLength={5}
-                  aria-invalid={!keyValid}
-                />
-                <small>2–5 uppercase letters. Issues become {key || "KEY"}-1, {key || "KEY"}-2, and so on.</small>
-              </label>
-              <label className="field">
-                <span>Description</span>
-                <textarea
-                  data-test-id="project-description-input"
-                  value={descriptionMd}
-                  onChange={(event) => setDescriptionMd(event.target.value)}
-                  rows={2}
-                  placeholder="One line of markdown"
+                  className="input"
+                  data-test-id="project-name-input"
+                  value={name}
+                  onChange={(event) => updateName(event.target.value)}
+                  placeholder="VerityGate Blog"
+                  autoComplete="off"
+                  autoFocus
+                  required
                 />
               </label>
+              <div className="keyrow">
+                <label className="field">
+                  <span>Key</span>
+                  <input
+                    className="input mono"
+                    data-test-id="project-key-input"
+                    value={key}
+                    onChange={(event) => {
+                      setKey(event.target.value.toUpperCase());
+                      setKeyEdited(true);
+                    }}
+                    maxLength={5}
+                    placeholder="VB"
+                    autoComplete="off"
+                    style={{ textTransform: "uppercase" }}
+                    aria-invalid={!keyValid}
+                    required
+                  />
+                </label>
+                <label className="field">
+                  <span>
+                    Description <span className="muted">(markdown)</span>
+                  </span>
+                  <input
+                    className="input"
+                    data-test-id="project-description-input"
+                    value={descriptionMd}
+                    onChange={(event) => setDescriptionMd(event.target.value)}
+                    placeholder="One line on what this project is for"
+                    autoComplete="off"
+                  />
+                </label>
+              </div>
+              <p className="hint" style={{ margin: 0 }}>
+                Issue keys start with the project key, for example <span className="mono">{key || "VB"}-1</span>. Six default statuses
+                are added: Backlog, Todo, In progress, Review, Done, Canceled.
+              </p>
               {createCommand.error ? <p className="form-error">{createCommand.error.message}</p> : null}
-              <div className="button-row">
-                <button className="button button-secondary" type="button" onClick={closeDialog}>
+              <div className="bar">
+                <button className="btn" type="button" data-test-id="close-new-project" onClick={closeDialog}>
                   Cancel
                 </button>
-                <button
-                  className="button button-primary"
-                  type="button"
-                  data-test-id="create-project-submit"
-                  disabled={!keyValid || !name.trim() || createCommand.isPending}
-                  onClick={createProject}
-                >
+                <button className="btn primary" data-test-id="create-project-submit" type="submit" disabled={!name.trim() || !keyValid || createCommand.isPending}>
                   Create project
                 </button>
               </div>
-            </div>
+            </form>
           </section>
         </div>
       ) : null}

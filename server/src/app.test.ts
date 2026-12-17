@@ -1,12 +1,13 @@
-import DatabaseConstructor from "better-sqlite3";
+﻿import DatabaseConstructor from "better-sqlite3";
 import bcrypt from "bcryptjs";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type AddressInfo } from "node:net";
 import { ulid } from "ulid";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createOwnerAccount } from "./auth.js";
+import { signedAttachmentPath } from "./attachments.js";
 import { createApp } from "./app.js";
 import { type SqliteDatabase } from "./db.js";
 import { type Server } from "node:http";
@@ -63,14 +64,14 @@ async function send(input: ReturnType<typeof command>, cookie: string, expectedS
 
 async function createProject(cookie: string, key = "TST") {
   const projectId = ulid();
-  const stateIds = [ulid(), ulid(), ulid(), ulid(), ulid()];
-  const [backlog, todo, inProgress, review, done] = stateIds;
+  const stateIds = [ulid(), ulid(), ulid(), ulid(), ulid(), ulid()];
+  const [backlog, todo, inProgress, review, done, canceled] = stateIds;
   const created = await send(
     command("project.create", { projectId, stateIds, key, name: "Test project", descriptionMd: "Testing" }),
     cookie
   );
   expect(created.body.entityId).toBe(projectId);
-  return { projectId, backlog, todo, inProgress, review, done };
+  return { projectId, backlog, todo, inProgress, review, done, canceled };
 }
 
 beforeEach(async () => {
@@ -258,7 +259,8 @@ describe("commands and queries API", () => {
       "todo",
       "in_progress",
       "review",
-      "done"
+      "done",
+      "canceled"
     ]);
     expect(detail.body.project.id).toBe(project.projectId);
   });
@@ -382,5 +384,231 @@ describe("commands and queries API", () => {
       403
     );
     expect(result.body.code).toBe("forbidden");
+  });
+});
+
+describe("rebuild expansion API", () => {
+  async function createUserThroughApi(cookie: string, email = "member@example.com", password = "member password") {
+    const result = await api(
+      "/api/users",
+      { method: "POST", body: JSON.stringify({ name: "Member User", email, password, role: "viewer" }) },
+      cookie
+    );
+    expect(result.status).toBe(201);
+    return result.body.user as { id: string; email: string };
+  }
+
+  it("makes the server timestamp authoritative", async () => {
+    const cookie = await login();
+    const project = await createProject(cookie);
+    const clientTime = "2000-01-01T00:00:00.000Z";
+    const created = await send(
+      command("issue.create", {
+        at: clientTime,
+        issueId: ulid(),
+        projectId: project.projectId,
+        stateId: project.todo,
+        title: "Server time"
+      }),
+      cookie
+    );
+    expect(created.status).toBe(201);
+    const detail = await api("/api/issues/TST-1", {}, cookie);
+    expect(detail.body.issue.createdAt).not.toBe(clientTime);
+    expect(Date.parse(detail.body.issue.createdAt)).toBeGreaterThan(Date.parse("2025-01-01T00:00:00.000Z"));
+  });
+
+  it("creates users, manages project members, and enforces member roles", async () => {
+    const ownerCookie = await login();
+    const project = await createProject(ownerCookie);
+    const user = await createUserThroughApi(ownerCookie);
+
+    const memberCookie = await login("member@example.com", "member password");
+    expect((await api("/api/projects/TST", {}, memberCookie)).status).toBe(200);
+    expect(
+      (
+        await send(
+          command("issue.create", {
+            issueId: ulid(),
+            projectId: project.projectId,
+            stateId: project.todo,
+            title: "Global viewer write"
+          }),
+          memberCookie,
+          403
+        )
+      ).body.code
+    ).toBe("forbidden");
+
+    await send(command("membership.set", { actorId: user.id, scope: project.projectId, role: "member" }), ownerCookie);
+    expect((await api("/api/projects/TST", {}, memberCookie)).status).toBe(200);
+
+    const members = await api("/api/projects/TST/members", {}, ownerCookie);
+    expect(members.status).toBe(200);
+    expect(members.body.members.some((member: { id: string; role: string }) => member.id === user.id && member.role === "member")).toBe(true);
+
+    const created = await send(
+      command("issue.create", { issueId: ulid(), projectId: project.projectId, stateId: project.todo, title: "Member write" }),
+      memberCookie
+    );
+    expect(created.status).toBe(201);
+
+    await send(command("membership.set", { actorId: user.id, scope: project.projectId, role: "viewer" }), ownerCookie);
+    const forbidden = await send(
+      command("issue.create", { issueId: ulid(), projectId: project.projectId, stateId: project.todo, title: "Viewer write" }),
+      memberCookie,
+      403
+    );
+    expect(forbidden.body.code).toBe("forbidden");
+
+    await send(command("membership.remove", { actorId: user.id, scope: project.projectId }), ownerCookie);
+    expect((await api("/api/projects/TST", {}, memberCookie)).status).toBe(200);
+  });
+
+  it("deactivates users so they cannot sign in", async () => {
+    const ownerCookie = await login();
+    const user = await createUserThroughApi(ownerCookie, "inactive@example.com", "inactive password");
+    await send(command("user.setActive", { actorId: user.id, active: false }), ownerCookie);
+    const result = await api("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email: "inactive@example.com", password: "inactive password" })
+    });
+    expect(result.status).toBe(401);
+  });
+
+  it("changes a password, keeps the current session, and signs out other sessions", async () => {
+    const ownerCookie = await login();
+    await createUserThroughApi(ownerCookie, "password@example.com", "first password");
+    const firstCookie = await login("password@example.com", "first password");
+    const secondCookie = await login("password@example.com", "first password");
+
+    const changed = await api(
+      "/api/me/password",
+      {
+        method: "POST",
+        body: JSON.stringify({ currentPassword: "first password", newPassword: "second password", confirmPassword: "second password" })
+      },
+      firstCookie
+    );
+    expect(changed.status).toBe(200);
+    expect((await api("/api/me", {}, firstCookie)).status).toBe(200);
+    expect((await api("/api/me", {}, secondCookie)).status).toBe(401);
+    expect((await api("/api/auth/login", { method: "POST", body: JSON.stringify({ email: "password@example.com", password: "first password" }) })).status).toBe(401);
+    expect((await api("/api/auth/login", { method: "POST", body: JSON.stringify({ email: "password@example.com", password: "second password" }) })).status).toBe(200);
+  });
+
+  it("searches titles and bodies with FTS5 and combines filters", async () => {
+    const cookie = await login();
+    const project = await createProject(cookie);
+    const labelId = ulid();
+    await send(command("label.create", { labelId, projectId: project.projectId, name: "Ops", color: "teal" }), cookie);
+    const matching = await send(
+      command("issue.create", {
+        issueId: ulid(),
+        projectId: project.projectId,
+        stateId: project.todo,
+        title: "Database backup restore",
+        bodyMd: "A restore rehearsal with offsite snapshots.",
+        priority: "high",
+        labelIds: [labelId],
+        assigneeActorId: null
+      }),
+      cookie
+    );
+    await send(
+      command("issue.create", {
+        issueId: ulid(),
+        projectId: project.projectId,
+        stateId: project.review,
+        title: "Polish visual design",
+        bodyMd: "No matching text here.",
+        priority: "low"
+      }),
+      cookie
+    );
+
+    const byTitle = await api("/api/projects/TST/issues?q=backup", {}, cookie);
+    expect(byTitle.status).toBe(200);
+    expect(byTitle.body.issues.map((issue: { id: string }) => issue.id)).toEqual([matching.body.entityId]);
+
+    const byBody = await api("/api/search?q=snapshots", {}, cookie);
+    expect(byBody.status).toBe(200);
+    expect(byBody.body.issues.map((issue: { id: string }) => issue.id)).toEqual([matching.body.entityId]);
+
+    const combined = await api(`/api/projects/TST/issues?q=restore&priority=high&labelId=${labelId}&assigneeId=unassigned`, {}, cookie);
+    expect(combined.body.issues).toHaveLength(1);
+    const wrongPriority = await api(`/api/projects/TST/issues?q=restore&priority=low&labelId=${labelId}`, {}, cookie);
+    expect(wrongPriority.body.issues).toHaveLength(0);
+  });
+
+  it("uploads, downloads with actor-bound signed URLs, rejects foreign and expired URLs, and deletes attachments", async () => {
+    const ownerCookie = await login();
+    const project = await createProject(ownerCookie);
+    const createdIssue = await send(
+      command("issue.create", { issueId: ulid(), projectId: project.projectId, stateId: project.todo, title: "Attachment target" }),
+      ownerCookie
+    );
+
+    const form = new FormData();
+    form.set("file", new Blob(["attachment contents"], { type: "text/plain" }), "notes.txt");
+    const uploadResponse = await fetch(`${baseUrl}/api/issues/TST-1/attachments`, {
+      method: "POST",
+      headers: { cookie: ownerCookie },
+      body: form
+    });
+    expect(uploadResponse.status).toBe(201);
+    const uploadBody = (await uploadResponse.json()) as {
+      attachment: { id: string; fileName: string; downloadUrl: string; storageKey: string };
+    };
+    expect(uploadBody.attachment.fileName).toBe("notes.txt");
+    expect(uploadBody.attachment.downloadUrl).not.toContain("vg_session");
+    expect(uploadBody.attachment.downloadUrl).not.toContain("token");
+
+    const download = await fetch(`${baseUrl}${uploadBody.attachment.downloadUrl}`, { headers: { cookie: ownerCookie } });
+    expect(download.status).toBe(200);
+    expect(await download.text()).toBe("attachment contents");
+
+    const user = await createUserThroughApi(ownerCookie);
+    await send(command("membership.set", { actorId: user.id, scope: project.projectId, role: "member" }), ownerCookie);
+    const memberCookie = await login("member@example.com", "member password");
+    const foreign = await fetch(`${baseUrl}${uploadBody.attachment.downloadUrl}`, { headers: { cookie: memberCookie } });
+    expect(foreign.status).toBe(403);
+
+    const ownerActor = db.prepare("SELECT actor_id FROM users WHERE email = ?").get("owner@example.com") as { actor_id: string };
+    const expiredPath = signedAttachmentPath(uploadBody.attachment.id, ownerActor.actor_id, -1000);
+    const expired = await fetch(`${baseUrl}${expiredPath}`, { headers: { cookie: ownerCookie } });
+    expect(expired.status).toBe(410);
+
+    const attachmentFile = join(directory, "attachments", uploadBody.attachment.storageKey);
+    expect(existsSync(attachmentFile)).toBe(true);
+    const deleted = await api(`/api/attachments/${uploadBody.attachment.id}`, { method: "DELETE" }, ownerCookie);
+    expect(deleted.status).toBe(200);
+    expect(existsSync(attachmentFile)).toBe(false);
+    expect(createdIssue.status).toBe(201);
+  });
+
+  it("deletes a project with its issues, comments, memberships and attachments in one command", async () => {
+    const cookie = await login();
+    const project = await createProject(cookie);
+    const created = await send(
+      command("issue.create", { issueId: ulid(), projectId: project.projectId, stateId: project.todo, title: "Delete me" }),
+      cookie
+    );
+    await send(command("comment.add", { commentId: ulid(), issueId: created.body.entityId, bodyMd: "comment" }), cookie);
+    const form = new FormData();
+    form.set("file", new Blob(["file"]), "delete.txt");
+    const uploadResponse = await fetch(`${baseUrl}/api/issues/TST-1/attachments`, { method: "POST", headers: { cookie }, body: form });
+    const uploadBody = (await uploadResponse.json()) as { attachment: { storageKey: string } };
+    const attachmentFile = join(directory, "attachments", uploadBody.attachment.storageKey);
+    expect(existsSync(attachmentFile)).toBe(true);
+
+    const result = await send(command("project.delete", { projectId: project.projectId }), cookie);
+    expect(result.status).toBe(201);
+    expect(result.body.payload.text).toContain("deleted project TST");
+    expect((await api("/api/projects/TST", {}, cookie)).status).toBe(404);
+    expect(db.prepare("SELECT COUNT(*) AS count FROM issues WHERE project_id = ?").get(project.projectId)).toEqual({ count: 0 });
+    expect(db.prepare("SELECT COUNT(*) AS count FROM comments").get()).toEqual({ count: 0 });
+    expect(db.prepare("SELECT COUNT(*) AS count FROM attachments").get()).toEqual({ count: 0 });
+    expect(existsSync(attachmentFile)).toBe(false);
   });
 });

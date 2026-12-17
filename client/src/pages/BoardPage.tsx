@@ -1,5 +1,6 @@
 import {
   DndContext,
+  KeyboardSensor,
   PointerSensor,
   closestCorners,
   useDroppable,
@@ -7,19 +8,27 @@ import {
   useSensors,
   type DragEndEvent
 } from "@dnd-kit/core";
-import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useQuery } from "@tanstack/react-query";
 import type { WorkflowState } from "@veritygate/domain";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getProject, listIssues, type IssueSummary } from "../api";
+import { ChecklistIcon, PaperclipIcon } from "../components/Icons";
+import { LabelChip } from "../components/LabelChip";
+import { PriorityIcon } from "../components/PriorityIcon";
 import { ProjectHeader } from "../components/ProjectHeader";
 import { StatusIcon } from "../components/StatusIcon";
 import { domainStateFrom, makeCommand, useDomainCommand } from "../lib/commands";
+import { formatDate } from "../lib/format";
 import { useMe } from "../lib/session";
 
 const columnPrefix = "column:";
+
+function slug(name: string): string {
+  return name.toLowerCase().replaceAll(" ", "-");
+}
 
 function rankForPosition(orderedIssues: IssueSummary[], index: number): number {
   const before = orderedIssues[index - 1];
@@ -30,18 +39,8 @@ function rankForPosition(orderedIssues: IssueSummary[], index: number): number {
   return before.rank + (after.rank - before.rank) / 2;
 }
 
-function SortableIssueCard({
-  issue,
-  states,
-  moveDisabled,
-  onMoveToState
-}: {
-  issue: IssueSummary;
-  states: WorkflowState[];
-  moveDisabled: boolean;
-  onMoveToState: (issue: IssueSummary, stateId: string) => void;
-}) {
-  const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+function SortableIssueCard({ issue }: { issue: IssueSummary }) {
+  const { listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: issue.id,
     data: { issue }
   });
@@ -51,40 +50,49 @@ function SortableIssueCard({
   };
 
   return (
-    <article
-      {...listeners}
-      ref={setNodeRef}
-      style={style}
-      className={isDragging ? "board-card dragging" : "board-card"}
-      data-test-id={`board-card-${issue.key}`}
-    >
-      <div className="board-card-meta">
-        <span className="issue-key">{issue.key}</span>
-        {issue.checklist.total > 0 ? (
-          <span className="checklist-progress">
-            {issue.checklist.checked}/{issue.checklist.total}
-          </span>
-        ) : null}
+    <article ref={setNodeRef} style={style} className={isDragging ? "card kc dragging" : "card kc"} data-test-id={`board-card-${issue.key}`}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <span className="mono muted">{issue.key}</span>
+        <span className="sp" />
+        <PriorityIcon priority={issue.priority} />
+        <button
+          ref={setActivatorNodeRef}
+          {...listeners}
+          className="btn ghost drag-handle"
+          type="button"
+          aria-label={`Drag ${issue.key}`}
+          data-test-id={`board-card-drag-${issue.key}`}
+          style={{ minHeight: 24, height: 24, width: 24, padding: 0 }}
+        >
+          ⋮⋮
+        </button>
       </div>
-      <Link to={`/issues/${issue.key}`} className="board-card-title" data-test-id={`board-card-link-${issue.key}`}>
+      <Link to={`/issues/${issue.key}`} className="t" data-test-id={`board-card-link-${issue.key}`}>
         {issue.title}
       </Link>
-      <select
-        className="card-move-select"
-        data-test-id={`board-card-status-${issue.key}`}
-        aria-label={`Move ${issue.key} to status`}
-        value={issue.stateId}
-        disabled={moveDisabled}
-        onPointerDown={(event) => event.stopPropagation()}
-        onKeyDown={(event) => event.stopPropagation()}
-        onChange={(event) => onMoveToState(issue, event.target.value)}
-      >
-        {states.map((state) => (
-          <option key={state.id} value={state.id}>
-            {state.name}
-          </option>
-        ))}
-      </select>
+      {issue.labels.length > 0 ? (
+        <span className="meta-labels">
+          {issue.labels.map((label) => (
+            <LabelChip key={label.id} label={label} />
+          ))}
+        </span>
+      ) : null}
+      <span className="m">
+        {issue.checklist.total > 0 ? (
+          <span className="prog mono">
+            <ChecklistIcon />
+            {issue.checklist.checked}/{issue.checklist.total}
+          </span>
+        ) : issue.attachmentCount > 0 ? (
+          <span className="prog mono">
+            <PaperclipIcon />
+            {issue.attachmentCount}
+          </span>
+        ) : (
+          <span />
+        )}
+        <span className="mono">{formatDate(issue.updatedAt)}</span>
+      </span>
     </article>
   );
 }
@@ -96,17 +104,18 @@ function BoardColumn({ state, issues, children }: { state: WorkflowState; issues
   return (
     <section
       ref={setNodeRef}
-      className={`${review ? "board-column board-column-review" : "board-column"}${isOver ? " column-over" : ""}`}
-      data-test-id={`board-column-${state.name.toLowerCase().replaceAll(" ", "-")}`}
+      className={`${review ? "col review" : "col"}${isOver ? " over" : ""}`}
+      data-test-id={`board-column-${slug(state.name)}`}
+      aria-label={state.name}
     >
-      <header className="board-column-header">
+      <div className="chead">
         <StatusIcon category={state.category} />
-        <h2>{state.name}</h2>
-        <span className="count">{issues.length}</span>
-        {review ? <span className="waits-label">waits for you</span> : null}
-      </header>
+        {state.name}
+        <span className="n">{issues.length}</span>
+      </div>
+      {review ? <div className="sub">waits for you</div> : null}
       <SortableContext items={issues.map((issue) => issue.id)} strategy={verticalListSortingStrategy}>
-        <div className="board-cards">{children}</div>
+        {children}
       </SortableContext>
     </section>
   );
@@ -118,7 +127,11 @@ export function BoardPage() {
   const projectQuery = useQuery({ queryKey: ["project", projectKey], queryFn: () => getProject(projectKey) });
   const issuesQuery = useQuery({ queryKey: ["issues", projectKey], queryFn: () => listIssues(projectKey) });
   const moveCommand = useDomainCommand();
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+  const [showCanceled, setShowCanceled] = useState(false);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
 
   const project = projectQuery.data;
   const states = useMemo(() => [...(project?.workflowStates ?? [])].sort((a, b) => a.position - b.position), [project]);
@@ -128,28 +141,16 @@ export function BoardPage() {
   );
 
   if (!me.data) return null;
-  if (projectQuery.isLoading) return <div className="content-board muted">Loading board…</div>;
-  if (!project) return <div className="content-board empty-state">Project not found.</div>;
+  if (projectQuery.isLoading) return <div className="muted">Loading board…</div>;
+  if (!project) return <div className="card empty">Project not found.</div>;
 
   function sendMove(activeIssue: IssueSummary, targetStateId: string, rank: number) {
     if (!me.data || !project) return;
-    const command = makeCommand(
-      "issue.move",
-      { issueId: activeIssue.id, stateId: targetStateId, rank },
-      activeIssue.version
-    );
     moveCommand.mutate({
-      command,
+      command: makeCommand("issue.move", { issueId: activeIssue.id, stateId: targetStateId, rank }, activeIssue.version),
       user: me.data,
       state: domainStateFrom({ user: me.data, projects: [project], workflowStates: states, issues })
     });
-  }
-
-  function moveIssueToState(activeIssue: IssueSummary, targetStateId: string) {
-    if (targetStateId === activeIssue.stateId) return;
-    const orderedTarget = issues.filter((issue) => issue.stateId === targetStateId && issue.id !== activeIssue.id);
-    orderedTarget.push(activeIssue);
-    sendMove(activeIssue, targetStateId, rankForPosition(orderedTarget, orderedTarget.length - 1));
   }
 
   function onDragEnd(event: DragEndEvent) {
@@ -180,36 +181,44 @@ export function BoardPage() {
       targetIndex = orderedTarget.findIndex((issue) => issue.id === activeIssue.id);
     }
 
-    const rank = rankForPosition(orderedTarget, targetIndex);
-    sendMove(activeIssue, targetStateId, rank);
+    sendMove(activeIssue, targetStateId, rankForPosition(orderedTarget, targetIndex));
   }
 
+  const normalStates = states.filter((state) => state.category !== "canceled");
+  const canceledStates = states.filter((state) => state.category === "canceled");
+  const canceledCount = issues.filter((issue) => canceledStates.some((state) => state.id === issue.stateId)).length;
+  const renderedStates = showCanceled ? [...normalStates, ...canceledStates] : normalStates;
+
   return (
-    <div className="content-board" data-test-id="board-page">
+    <div className="board-page" data-test-id="board-page">
       <ProjectHeader project={project} active="board" />
       {moveCommand.error ? <p className="form-error">{moveCommand.error.message}</p> : null}
       <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={onDragEnd}>
-        <div className="board-scroll">
-          <div className="board-grid" style={{ gridTemplateColumns: `repeat(${states.length}, minmax(236px, 1fr))` }}>
-            {states.map((state) => {
-              const columnIssues = issues.filter((issue) => issue.stateId === state.id);
-              return (
-                <BoardColumn key={state.id} state={state} issues={columnIssues}>
-                  {columnIssues.map((issue) => (
-                    <SortableIssueCard
-                      key={issue.id}
-                      issue={issue}
-                      states={states}
-                      moveDisabled={moveCommand.isPending || issuesQuery.isFetching}
-                      onMoveToState={moveIssueToState}
-                    />
-                  ))}
-                </BoardColumn>
-              );
-            })}
-          </div>
+        <div className={showCanceled ? "board with-canceled" : "board"} style={{ gridTemplateColumns: `repeat(${renderedStates.length}, minmax(240px, 1fr))` }}>
+          {renderedStates.map((state) => {
+            const columnIssues = issues.filter((issue) => issue.stateId === state.id);
+            return (
+              <BoardColumn key={state.id} state={state} issues={columnIssues}>
+                {state.category === "canceled" ? (
+                  <button className="btn ghost" type="button" data-test-id="board-canceled-collapse" onClick={() => setShowCanceled(false)}>
+                    Hide canceled
+                  </button>
+                ) : null}
+                {columnIssues.map((issue) => (
+                  <SortableIssueCard key={issue.id} issue={issue} />
+                ))}
+              </BoardColumn>
+            );
+          })}
+          {!showCanceled && canceledStates.length > 0 ? (
+            <button className="btn canceled-toggle" type="button" data-test-id="board-canceled-toggle" onClick={() => setShowCanceled(true)}>
+              <StatusIcon category="canceled" />
+              Canceled <span className="mono muted">{canceledCount}</span>
+            </button>
+          ) : null}
         </div>
       </DndContext>
+      <p className="hint">Drag a card to another column to change its status.</p>
     </div>
   );
 }

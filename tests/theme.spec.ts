@@ -9,9 +9,11 @@ test.describe("theme", () => {
     await auth.goto();
     await auth.signInSuccessfully(credentials.email, credentials.password);
 
+    await page.getByTestId("account-menu-button").click();
     await page.getByTestId("theme-select").selectOption("dark");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await page.reload();
+    await page.getByTestId("account-menu-button").click();
     await expect(page.getByTestId("theme-select")).toHaveValue("dark");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 

@@ -2,6 +2,7 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 import type { ReactNode } from "react";
+import type { AttachmentSummary } from "../api";
 
 const sanitizeSchema = {
   ...defaultSchema,
@@ -104,13 +105,19 @@ function textOf(children: ReactNode): string {
 export function Markdown({
   body,
   onChecklistToggle,
-  compact = false
+  compact = false,
+  attachments = []
 }: {
   body: string;
   onChecklistToggle?: (itemIndex: number) => void;
   compact?: boolean;
+  attachments?: AttachmentSummary[];
 }) {
   let checklistIndex = -1;
+  const renderedBody = attachments.reduce(
+    (source, attachment) => source.replaceAll(`attachment://${attachment.id}`, attachment.downloadUrl),
+    body
+  );
   const components: Components = {
     input({ node: _node, type, checked, ...props }) {
       if (type !== "checkbox") return <input {...props} type={type} />;
@@ -146,9 +153,9 @@ export function Markdown({
   };
 
   return (
-    <div className={compact ? "markdown markdown-compact" : "markdown"}>
+    <div className={compact ? "md md-compact" : "md"}>
       <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[[rehypeSanitize, sanitizeSchema]]} components={components}>
-        {body}
+        {renderedBody}
       </ReactMarkdown>
     </div>
   );

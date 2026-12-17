@@ -56,19 +56,42 @@ const issue: Issue = {
   createdBy: actors[0]!.id,
   createdAt: AT,
   updatedAt: AT,
+  priority: "none",
   version: 7
 };
 
 function domainState(overrides: Partial<DomainState> = {}): DomainState {
   return {
     actors,
-    users: actors
-      .filter((actor) => actor.kind === "human")
-      .map((actor, index) => ({ actorId: actor.id, email: `user${index}@example.com`, theme: "system" as const })),
+    users: actors.map((actor, index) => ({
+      actorId: actor.id,
+      email: `user${index}@example.com`,
+      theme: "system" as const,
+      active: true
+    })),
+    credentials: [
+      {
+        id: id(80),
+        actorId: actors[0]!.id,
+        type: "password",
+        createdAt: AT,
+        lastUsedAt: null
+      }
+    ],
+    memberships: [
+      { actorId: actors[0]!.id, scope: "global", role: "owner" },
+      { actorId: actors[0]!.id, scope: project.id, role: "owner" },
+      { actorId: actors[1]!.id, scope: project.id, role: "member" },
+      { actorId: actors[2]!.id, scope: project.id, role: "agent" },
+      { actorId: actors[3]!.id, scope: project.id, role: "viewer" }
+    ],
     projects: [project],
     workflowStates: states,
     issues: [issue],
     comments: [],
+    labels: [],
+    issueLabels: [],
+    attachments: [],
     ...overrides
   };
 }
@@ -105,12 +128,12 @@ function failure(result: ReturnType<typeof decide>) {
 }
 
 describe("decide project commands", () => {
-  it("creates a project with exactly five default workflow states and one history record", () => {
+  it("creates a project with exactly six default workflow states and one history record", () => {
     const result = decide(
       domainState({ projects: [], issues: [] }),
       command("project.create", {
         projectId: id(40),
-        stateIds: [id(41), id(42), id(43), id(44), id(45)],
+        stateIds: [id(41), id(42), id(43), id(44), id(45), id(46)],
         key: "NEW",
         name: "New project",
         descriptionMd: "A **markdown** summary"
@@ -120,13 +143,14 @@ describe("decide project commands", () => {
 
     const changes = success(result);
     const insertedStates = changes.filter((change) => change.type === "workflowState.insert");
-    expect(insertedStates).toHaveLength(5);
+    expect(insertedStates).toHaveLength(6);
     expect(insertedStates.map((change) => change.type === "workflowState.insert" && change.state.category)).toEqual([
       "backlog",
       "todo",
       "in_progress",
       "review",
-      "done"
+      "done",
+      "canceled"
     ]);
     expect(changes.filter((change) => change.type === "change.record")).toHaveLength(1);
   });
@@ -136,7 +160,7 @@ describe("decide project commands", () => {
       domainState(),
       command("project.create", {
         projectId: id(40),
-        stateIds: [id(41), id(42), id(43), id(44), id(45)],
+        stateIds: [id(41), id(42), id(43), id(44), id(45), id(46)],
         key: project.key,
         name: "Duplicate"
       }),
@@ -148,7 +172,7 @@ describe("decide project commands", () => {
       domainState({ projects: [] }),
       command("project.create", {
         projectId: id(40),
-        stateIds: [id(41), id(42), id(43), id(44), id(45)],
+        stateIds: [id(41), id(42), id(43), id(44), id(45), id(46)],
         key: "bad",
         name: "Invalid"
       }),
@@ -169,7 +193,11 @@ describe("decide project commands", () => {
   });
 
   it("rejects a theme command for an actor without a user account", () => {
-    const result = decide(domainState(), command("user.setTheme", { theme: "dark" }), actorFor("agent"));
+    const result = decide(
+      domainState({ users: [] }),
+      command("user.setTheme", { theme: "dark" }),
+      actorFor("agent")
+    );
     expect(failure(result).code).toBe("not_found");
   });
 });
@@ -349,6 +377,362 @@ describe("decide issue commands", () => {
   });
 });
 
+describe("assignee write rule", () => {
+  it("accepts an assignee who can write in the project", () => {
+    const result = decide(
+      domainState(),
+      command("issue.assign", { issueId: issue.id, assigneeActorId: actors[1]!.id }, issue.version),
+      actorFor("owner")
+    );
+    expect(success(result).some((change) => change.type === "issue.update")).toBe(true);
+  });
+
+  it("rejects an assignee whose project role is read-only", () => {
+    const result = decide(
+      domainState(),
+      command("issue.assign", { issueId: issue.id, assigneeActorId: actors[3]!.id }, issue.version),
+      actorFor("owner")
+    );
+    expect(failure(result)).toMatchObject({ code: "validation" });
+  });
+
+  it("rejects a read-only assignee during issue creation", () => {
+    const result = decide(
+      domainState({ issues: [] }),
+      command("issue.create", {
+        issueId: id(50),
+        projectId: project.id,
+        stateId: states[1]!.id,
+        title: "Invalid assignment",
+        assigneeActorId: actors[3]!.id
+      }),
+      actorFor("member")
+    );
+    expect(failure(result)).toMatchObject({ code: "validation" });
+  });
+
+  it("rejects a deactivated assignee even when the role could write", () => {
+    const users = domainState().users.map((user) =>
+      user.actorId === actors[1]!.id ? { ...user, active: false } : user
+    );
+    const result = decide(
+      domainState({ users }),
+      command("issue.assign", { issueId: issue.id, assigneeActorId: actors[1]!.id }, issue.version),
+      actorFor("owner")
+    );
+    expect(failure(result)).toMatchObject({ code: "validation" });
+  });
+});
+
+describe("user administration commands", () => {
+  const secretHash = `$2b$12$${"a".repeat(53)}`;
+
+  function globalActor(role: Role, actor = actors[1]!): ActorContext {
+    return { id: actor.id, kind: actor.kind, memberships: [{ scope: "global", role }] };
+  }
+
+  it("creates a user with a credential and global role without recording the secret", () => {
+    const changes = success(
+      decide(
+        domainState(),
+        command("user.create", {
+          actorId: id(90),
+          credentialId: id(91),
+          name: "New user",
+          email: "New@Example.com",
+          secretHash,
+          role: "member"
+        }),
+        ownerActor()
+      )
+    );
+
+    expect(changes).toContainEqual({
+      type: "actor.insert",
+      actor: { id: id(90), kind: "human", name: "New user", createdAt: AT }
+    });
+    expect(changes).toContainEqual({
+      type: "user.insert",
+      user: { actorId: id(90), email: "new@example.com", theme: "system", active: true }
+    });
+    expect(changes).toContainEqual({
+      type: "membership.upsert",
+      membership: { actorId: id(90), scope: "global", role: "member" }
+    });
+    const history = changes.find((change) => change.type === "change.record");
+    if (history?.type !== "change.record") throw new Error("missing history");
+    expect(JSON.stringify(history.record.payload)).not.toContain(secretHash);
+    expect(history.record.payload.text).toBe("created user New user");
+  });
+
+  it("rejects duplicate user email case-insensitively and non-owners", () => {
+    const input = command("user.create", {
+      actorId: id(90),
+      credentialId: id(91),
+      name: "Duplicate",
+      email: "USER0@example.com",
+      secretHash,
+      role: "member"
+    });
+    expect(failure(decide(domainState(), input, ownerActor())).code).toBe("conflict");
+    expect(failure(decide(domainState(), input, globalActor("member"))).code).toBe("forbidden");
+  });
+
+  it("changes a global role and protects the last active owner", () => {
+    const promote = decide(
+      domainState(),
+      command("user.setGlobalRole", { actorId: actors[1]!.id, role: "owner" }),
+      ownerActor()
+    );
+    expect(success(promote)).toContainEqual({
+      type: "membership.upsert",
+      membership: { actorId: actors[1]!.id, scope: "global", role: "owner" }
+    });
+
+    const demoteLastOwner = decide(
+      domainState(),
+      command("user.setGlobalRole", { actorId: actors[0]!.id, role: "member" }),
+      ownerActor()
+    );
+    expect(failure(demoteLastOwner).code).toBe("forbidden");
+  });
+
+  it("deactivates and reactivates users but never the acting or last owner", () => {
+    const deactivate = decide(
+      domainState(),
+      command("user.setActive", { actorId: actors[1]!.id, active: false }),
+      ownerActor()
+    );
+    expect(success(deactivate)).toContainEqual({ type: "user.updateActive", actorId: actors[1]!.id, active: false });
+
+    const reactivate = decide(
+      domainState(),
+      command("user.setActive", { actorId: actors[1]!.id, active: true }),
+      ownerActor()
+    );
+    expect(success(reactivate)).toContainEqual({ type: "user.updateActive", actorId: actors[1]!.id, active: true });
+
+    expect(
+      failure(decide(domainState(), command("user.setActive", { actorId: actors[0]!.id, active: false }), ownerActor())).code
+    ).toBe("forbidden");
+  });
+
+  it("changes only the actor's own password credential and keeps the hash out of history", () => {
+    const input = command("user.changePassword", { credentialId: id(80), secretHash });
+    const changes = success(decide(domainState(), input, ownerActor()));
+    expect(changes).toContainEqual({ type: "credential.updatePassword", credentialId: id(80), secretHash });
+    const history = changes.find((change) => change.type === "change.record");
+    if (history?.type !== "change.record") throw new Error("missing history");
+    expect(JSON.stringify(history.record.payload)).not.toContain(secretHash);
+
+    const foreign = decide(domainState(), input, actorFor("member"));
+    expect(failure(foreign).code).toBe("forbidden");
+  });
+
+  it("removes project memberships and protects the last global owner", () => {
+    const removeMember = decide(
+      domainState(),
+      command("membership.remove", { actorId: actors[1]!.id, scope: project.id }),
+      actorFor("owner")
+    );
+    expect(success(removeMember)).toContainEqual({
+      type: "membership.delete",
+      actorId: actors[1]!.id,
+      scope: project.id
+    });
+
+    const removeLastGlobalOwner = decide(
+      domainState(),
+      command("membership.remove", { actorId: actors[0]!.id, scope: "global" }),
+      ownerActor()
+    );
+    expect(failure(removeLastGlobalOwner).code).toBe("forbidden");
+  });
+});
+
+describe("project deletion command", () => {
+  it("deletes a project as a global owner and carries attachment cleanup keys", () => {
+    const attachment = {
+      id: id(95),
+      issueId: issue.id,
+      uploaderActorId: actors[0]!.id,
+      fileName: "backup.txt",
+      contentType: "text/plain",
+      sizeBytes: 12,
+      storageKey: "00000000000000000000000097",
+      createdAt: AT
+    };
+    const changes = success(
+      decide(domainState({ attachments: [attachment] }), command("project.delete", { projectId: project.id }), ownerActor())
+    );
+    expect(changes).toContainEqual({
+      type: "project.delete",
+      projectId: project.id,
+      attachmentStorageKeys: ["00000000000000000000000097"]
+    });
+    const history = changes.find((change) => change.type === "change.record");
+    if (history?.type !== "change.record") throw new Error("missing history");
+    expect(history.record.payload.text).toContain("deleted project VG");
+  });
+
+  it("rejects project deletion for a project owner who is not a global owner", () => {
+    const result = decide(domainState(), command("project.delete", { projectId: project.id }), actorFor("owner"));
+    expect(failure(result).code).toBe("forbidden");
+  });
+});
+
+describe("label and priority commands", () => {
+  const label = {
+    id: id(70),
+    projectId: project.id,
+    name: "ops",
+    color: "teal" as const,
+    createdBy: actors[0]!.id,
+    createdAt: AT
+  };
+
+  it("creates, updates, and deletes project labels with history", () => {
+    const created = success(
+      decide(
+        domainState(),
+        command("label.create", { labelId: label.id, projectId: project.id, name: "ops", color: "teal" }),
+        actorFor("owner")
+      )
+    );
+    expect(created).toContainEqual({ type: "label.insert", label });
+
+    const updated = success(
+      decide(
+        domainState({ labels: [label] }),
+        command("label.update", { labelId: label.id, name: "operations", color: "blue" }),
+        actorFor("owner")
+      )
+    );
+    expect(updated).toContainEqual({
+      type: "label.update",
+      labelId: label.id,
+      patch: { name: "operations", color: "blue" }
+    });
+
+    const deleted = success(
+      decide(domainState({ labels: [label] }), command("label.delete", { labelId: label.id }), actorFor("owner"))
+    );
+    expect(deleted).toContainEqual({ type: "label.delete", labelId: label.id });
+  });
+
+  it("restricts label management to project owners", () => {
+    const result = decide(
+      domainState(),
+      command("label.create", { labelId: label.id, projectId: project.id, name: "ops", color: "teal" }),
+      actorFor("member")
+    );
+    expect(failure(result).code).toBe("forbidden");
+  });
+
+  it("creates an issue with priority and labels", () => {
+    const changes = success(
+      decide(
+        domainState({ issues: [], labels: [label] }),
+        command("issue.create", {
+          issueId: id(50),
+          projectId: project.id,
+          stateId: states[1]!.id,
+          title: "Prioritised",
+          priority: "urgent",
+          labelIds: [label.id]
+        }),
+        actorFor("member")
+      )
+    );
+    const inserted = changes.find((change) => change.type === "issue.insert");
+    if (inserted?.type !== "issue.insert") throw new Error("missing issue insert");
+    expect(inserted.issue.priority).toBe("urgent");
+    expect(changes).toContainEqual({ type: "issueLabels.replace", issueId: id(50), labelIds: [label.id] });
+  });
+
+  it("sets priority through a versioned command", () => {
+    const changes = success(
+      decide(
+        domainState(),
+        command("issue.setPriority", { issueId: issue.id, priority: "high" }, issue.version),
+        actorFor("member")
+      )
+    );
+    expect(changes).toContainEqual({
+      type: "issue.update",
+      issueId: issue.id,
+      patch: { priority: "high", updatedAt: AT, version: issue.version + 1 }
+    });
+  });
+
+  it("sets labels and rejects labels from another project", () => {
+    const foreignLabel = { ...label, id: id(71), projectId: id(99) };
+    const valid = decide(
+      domainState({ labels: [label] }),
+      command("issue.setLabels", { issueId: issue.id, labelIds: [label.id] }, issue.version),
+      actorFor("member")
+    );
+    expect(success(valid)).toContainEqual({ type: "issueLabels.replace", issueId: issue.id, labelIds: [label.id] });
+
+    const invalid = decide(
+      domainState({ labels: [foreignLabel] }),
+      command("issue.setLabels", { issueId: issue.id, labelIds: [foreignLabel.id] }, issue.version),
+      actorFor("member")
+    );
+    expect(failure(invalid).code).toBe("validation");
+  });
+});
+
+describe("attachment commands", () => {
+  const attachmentInput = {
+    attachmentId: id(96),
+    issueId: issue.id,
+    fileName: "restore-log.txt",
+    contentType: "text/plain",
+    sizeBytes: 128,
+    storageKey: "00000000000000000000000098"
+  };
+  const attachment = {
+    id: id(96),
+    issueId: issue.id,
+    uploaderActorId: actors[1]!.id,
+    fileName: "restore-log.txt",
+    contentType: "text/plain",
+    sizeBytes: 128,
+    storageKey: "00000000000000000000000098",
+    createdAt: AT
+  };
+
+  it("creates an attachment through a write command with authored history", () => {
+    const changes = success(decide(domainState(), command("attachment.create", attachmentInput), actorFor("member")));
+    expect(changes).toContainEqual({ type: "attachment.insert", attachment });
+    const history = changes.find((change) => change.type === "change.record");
+    if (history?.type !== "change.record") throw new Error("missing history");
+    expect(history.record.actorId).toBe(actors[1]!.id);
+    expect(history.record.payload.text).toContain("attached restore-log.txt");
+  });
+
+  it("rejects attachments for read-only roles", () => {
+    const result = decide(domainState(), command("attachment.create", attachmentInput), actorFor("viewer"));
+    expect(failure(result).code).toBe("forbidden");
+  });
+
+  it("deletes an attachment and carries its storage key for cleanup", () => {
+    const changes = success(
+      decide(
+        domainState({ attachments: [attachment] }),
+        command("attachment.delete", { attachmentId: attachment.id }),
+        actorFor("member")
+      )
+    );
+    expect(changes).toContainEqual({
+      type: "attachment.delete",
+      attachmentId: attachment.id,
+      storageKey: attachment.storageKey
+    });
+  });
+});
+
 describe("checklist helpers", () => {
   it("counts nested and unordered markdown checklist items", () => {
     expect(countChecklist("- [ ] one\n  - [x] two\n- [ ] three")).toEqual({ checked: 1, total: 3 });
@@ -477,7 +861,7 @@ describe("role matrix", () => {
       domainState({ projects: [] }),
       command("project.create", {
         projectId: id(40),
-        stateIds: [id(41), id(42), id(43), id(44), id(45)],
+        stateIds: [id(41), id(42), id(43), id(44), id(45), id(46)],
         key: "NEW",
         name: "New project"
       }),

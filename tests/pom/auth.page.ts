@@ -16,7 +16,7 @@ export class AuthPage {
 
   async signInSuccessfully(email: string, password: string) {
     await this.signIn(email, password);
-    await expect(this.page.getByRole("heading", { name: "Projects" })).toBeVisible();
+    await expect(this.page.getByRole("heading", { name: "Projects", exact: true })).toBeVisible();
   }
 
   async expectInvalidCredentials() {

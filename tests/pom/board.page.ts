@@ -16,6 +16,10 @@ export class BoardPage {
     return this.page.getByTestId(`board-card-${key}`);
   }
 
+  dragHandle(key: string) {
+    return this.page.getByTestId(`board-card-drag-${key}`);
+  }
+
   column(name: string) {
     return this.page.getByTestId(columnTestId(name));
   }
@@ -25,8 +29,9 @@ export class BoardPage {
   }
 
   async dragCardToColumn(key: string, columnName: string) {
-    const source = this.card(key);
+    const source = this.dragHandle(key);
     const target = this.column(columnName);
+    await expect(this.card(key)).toBeVisible();
     await expect(source).toBeVisible();
     await expect(target).toBeVisible();
     const sourceBox = await source.boundingBox();
@@ -51,6 +56,17 @@ export class BoardPage {
     await this.page.mouse.up();
   }
 
+  async moveCardWithKeyboard(key: string, columnName: string, direction: "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown") {
+    const handle = this.dragHandle(key);
+    await expect(handle).toBeVisible();
+    await handle.focus();
+    await this.page.keyboard.press("Space");
+    await expect(this.card(key)).toHaveClass(/dragging/);
+    await this.page.keyboard.press(direction);
+    await expect(this.column(columnName)).toHaveClass(/over/);
+    await this.page.keyboard.press("Space");
+  }
+
   async dragCardToCard(key: string, targetKey: string) {
     const target = this.card(targetKey);
     await expect(target).toBeVisible();
@@ -61,14 +77,15 @@ export class BoardPage {
 
   async cardKeysInColumn(columnName: string): Promise<string[]> {
     return this.column(columnName)
-      .locator(".board-card")
+      .locator('article[data-test-id^="board-card-"]')
       .evaluateAll((elements) =>
         elements.map((element) => element.getAttribute("data-test-id")?.replace("board-card-", "") ?? "")
       );
   }
 
   private async dragCardToPoint(key: string, endX: number, endY: number) {
-    const source = this.card(key);
+    const source = this.dragHandle(key);
+    await expect(this.card(key)).toBeVisible();
     await expect(source).toBeVisible();
     const sourceBox = await source.boundingBox();
     if (!sourceBox) throw new Error("Could not measure board source geometry.");

@@ -15,12 +15,14 @@
     "@veritygate/domain": "workspace:*",
     "bcryptjs": "3.0.3",
     "better-sqlite3": "13.2.0",
+    "busboy": "1.6.0",
     "cookie-parser": "1.4.7",
     "express": "5.3.0",
     "ulid": "3.0.2"
   },
   "devDependencies": {
     "@types/better-sqlite3": "9.6.0",
+    "@types/busboy": "1.5.4",
     "@types/cookie-parser": "1.4.10",
     "@types/express": "5.0.6",
     "@types/node": "26.6.11",

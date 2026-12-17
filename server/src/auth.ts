@@ -12,6 +12,8 @@ export interface AuthenticatedUser {
   actorContext: ReturnType<typeof actorContextFor>;
   email: string;
   theme: ThemeChoice;
+  active: boolean;
+  sessionId: string;
 }
 
 export function normalizeEmail(email: unknown): string {
@@ -49,7 +51,7 @@ export function createOwnerAccount(
 
   const create = db.transaction(() => {
     db.prepare("INSERT INTO actors (id, kind, name, created_at) VALUES (?, 'human', ?, ?)").run(actorId, name, at);
-    db.prepare("INSERT INTO users (actor_id, email, theme) VALUES (?, ?, 'system')").run(actorId, email);
+    db.prepare("INSERT INTO users (actor_id, email, theme, active) VALUES (?, ?, 'system', 1)").run(actorId, email);
     db.prepare(
       `INSERT INTO credentials (id, actor_id, type, secret_hash, created_at, last_used_at)
        VALUES (?, ?, 'password', ?, ?, NULL)`
@@ -61,11 +63,12 @@ export function createOwnerAccount(
   return {
     actor: { id: actorId, kind: "human", name, createdAt: at },
     email,
-    theme: "system"
+    theme: "system",
+    active: true
   };
 }
 
-function hashSessionToken(token: string): string {
+export function hashSessionToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
@@ -88,17 +91,25 @@ export function destroySession(db: SqliteDatabase, token: string | undefined): v
   db.prepare("DELETE FROM sessions WHERE id = ?").run(hashSessionToken(token));
 }
 
+export function destroyOtherSessions(db: SqliteDatabase, actorId: string, keepSessionId: string): void {
+  db.prepare("DELETE FROM sessions WHERE actor_id = ? AND id != ?").run(actorId, keepSessionId);
+}
+
+export function destroyAllSessions(db: SqliteDatabase, actorId: string): void {
+  db.prepare("DELETE FROM sessions WHERE actor_id = ?").run(actorId);
+}
+
 export function userForSession(db: SqliteDatabase, token: string | undefined): AuthenticatedUser | null {
   if (!token) return null;
   const sessionHash = hashSessionToken(token);
   const row = db
     .prepare(
       `SELECT sessions.id AS session_id, sessions.expires_at, actors.id, actors.kind, actors.name, actors.created_at,
-              users.email, users.theme
+              users.email, users.theme, users.active
        FROM sessions
        JOIN actors ON actors.id = sessions.actor_id
        JOIN users ON users.actor_id = actors.id
-       WHERE sessions.id = ?`
+       WHERE sessions.id = ? AND users.active = 1`
     )
     .get(sessionHash) as Record<string, unknown> | undefined;
 
@@ -115,7 +126,9 @@ export function userForSession(db: SqliteDatabase, token: string | undefined): A
     actor,
     actorContext: actorContextFor(db, actor),
     email: String(row.email),
-    theme: row.theme as ThemeChoice
+    theme: row.theme as ThemeChoice,
+    active: Boolean(row.active),
+    sessionId: String(row.session_id)
   };
 }
 
@@ -129,7 +142,7 @@ export function findPasswordCredential(
        FROM users
        JOIN actors ON actors.id = users.actor_id
        JOIN credentials ON credentials.actor_id = actors.id AND credentials.type = 'password'
-       WHERE users.email = ?`
+       WHERE users.email = ? AND users.active = 1`
     )
     .get(normalizeEmail(email)) as Record<string, unknown> | undefined;
 

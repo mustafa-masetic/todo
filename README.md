@@ -60,7 +60,7 @@ Without `--ensure-owner`, the command refuses to create a second global owner.
 
 ## Seed data
 
-The seed uses only the public command API and creates a `DEMO` project unless it already exists:
+The seed uses only the public API. It creates a `DEMO` project when needed and enriches an existing one idempotently with labels, priorities, an attachment, canceled work, and a second project member:
 
 ```bash
 SEED_API_BASE_URL=http://127.0.0.1:4000 \
