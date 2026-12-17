@@ -1,0 +1,236 @@
+name: Deploy staging rebuild
+
+on:
+  push:
+    branches:
+      - "rebuild/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy-staging-rebuild
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      server_image: ${{ steps.meta.outputs.server_image }}
+      client_image: ${{ steps.meta.outputs.client_image }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
+
+      - name: Set image names
+        id: meta
+        run: |
+          OWNER_LC="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          SERVER_IMAGE="ghcr.io/${OWNER_LC}/todo-server:${GITHUB_SHA}"
+          CLIENT_IMAGE="ghcr.io/${OWNER_LC}/todo-client:${GITHUB_SHA}"
+          echo "server_image=${SERVER_IMAGE}" >> "${GITHUB_OUTPUT}"
+          echo "client_image=${CLIENT_IMAGE}" >> "${GITHUB_OUTPUT}"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3.10.0
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3.4.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push server image
+        uses: docker/build-push-action@v6.15.0
+        with:
+          context: .
+          file: ./Dockerfile.server
+          push: true
+          tags: ${{ steps.meta.outputs.server_image }}
+
+      - name: Build and push client image
+        uses: docker/build-push-action@v6.15.0
+        with:
+          context: .
+          file: ./Dockerfile.client
+          push: true
+          tags: ${{ steps.meta.outputs.client_image }}
+
+  deploy_staging:
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
+
+      - name: Copy deploy compose file to server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          source: "infra/deploy/docker-compose.deploy.yml"
+          target: "/opt/todo-deploy"
+          strip_components: 2
+
+      - name: Deploy staging stack
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          envs: GHCR_READ_TOKEN
+          script: |
+            set -eu
+            echo "${GHCR_READ_TOKEN}" | docker login ghcr.io -u "${{ github.repository_owner }}" --password-stdin
+            docker image prune -af || true
+            docker builder prune -af || true
+            mkdir -p /opt/todo-deploy
+            cat > /opt/todo-deploy/.env.staging <<'EOF'
+            APP_PORT=8081
+            SERVER_PORT=3000
+            SESSION_COOKIE_SECURE=false
+            SERVER_IMAGE=${{ needs.build.outputs.server_image }}
+            CLIENT_IMAGE=${{ needs.build.outputs.client_image }}
+            EOF
+            cd /opt/todo-deploy
+            docker compose --env-file .env.staging -f docker-compose.deploy.yml -p todo-staging pull
+            docker compose --env-file .env.staging -f docker-compose.deploy.yml -p todo-staging up -d --remove-orphans
+            docker compose --env-file .env.staging -f docker-compose.deploy.yml -p todo-staging ps
+            docker image prune -af || true
+            docker builder prune -af || true
+            docker system df || true
+            df -h || true
+
+  ensure_owner:
+    runs-on: ubuntu-latest
+    needs: deploy_staging
+    steps:
+      - name: Ensure the staging owner exists
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
+          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          envs: E2E_EMAIL,E2E_PASSWORD
+          script: |
+            set -eu
+            cd /opt/todo-deploy
+            ready=false
+            for attempt in $(seq 1 30); do
+              if curl -fsS http://127.0.0.1:8081/health >/dev/null 2>&1; then
+                ready=true
+                break
+              fi
+              sleep 2
+            done
+            if [ "${ready}" != "true" ]; then
+              echo "Staging server did not become healthy."
+              docker compose --env-file .env.staging -f docker-compose.deploy.yml -p todo-staging ps || true
+              exit 1
+            fi
+            export OWNER_PASSWORD="${E2E_PASSWORD}"
+            docker compose --env-file .env.staging -f docker-compose.deploy.yml -p todo-staging exec -T -e OWNER_PASSWORD todo-server node dist/setup-owner.js --ensure-owner --email "${E2E_EMAIL}" --name "Owner"
+
+  seed_staging:
+    runs-on: ubuntu-latest
+    needs: ensure_owner
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Seed staging test data
+        env:
+          SEED_API_BASE_URL: http://${{ secrets.VPS_HOST }}:8081
+          E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
+          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+        run: pnpm run seed:data
+
+  smoke_test_staging:
+    runs-on: ubuntu-latest
+    needs: seed_staging
+    steps:
+      - name: Smoke test staging HTTP endpoints
+        env:
+          STAGING_BASE_URL: http://${{ secrets.VPS_HOST }}:8081
+        run: |
+          set -eu
+          health_body="$(mktemp)"
+          health_code="$(curl -sS -o "${health_body}" -w '%{http_code}' --connect-timeout 10 "${STAGING_BASE_URL}/health" || true)"
+          if [ "${health_code}" != "200" ]; then
+            echo "Staging /health failed with HTTP ${health_code}"
+            exit 1
+          fi
+          if ! grep -q '"ok":true' "${health_body}"; then
+            echo "Staging /health did not return the expected body."
+            cat "${health_body}"
+            exit 1
+          fi
+
+          actor_code="$(curl -sS -o /dev/null -w '%{http_code}' --connect-timeout 10 "${STAGING_BASE_URL}/api/me" || true)"
+          if [ "${actor_code}" != "401" ]; then
+            echo "Staging /api/me returned HTTP ${actor_code}; expected 401."
+            exit 1
+          fi
+          echo "Staging /health returned 200 and /api/me returned the expected 401."
+
+  e2e_staging:
+    runs-on: ubuntu-latest
+    needs: smoke_test_staging
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run Playwright E2E on staging
+        env:
+          PLAYWRIGHT_BASE_URL: http://${{ secrets.VPS_HOST }}:8081
+          E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
+          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+          E2E_OWNER_EMAIL: ${{ secrets.E2E_EMAIL }}
+          E2E_OWNER_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+        run: pnpm test:e2e
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-staging-rebuild
+          path: |
+            playwright-report
+            test-results
+          if-no-files-found: ignore

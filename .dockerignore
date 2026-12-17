@@ -1,4 +1,9 @@
+.git
 **/node_modules
 **/.pnpm-store
 **/dist
+server/data
+playwright-report
+test-results
+.playwright-mcp
 **/.env

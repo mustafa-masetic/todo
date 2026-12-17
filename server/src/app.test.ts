@@ -189,6 +189,36 @@ describe("authentication API", () => {
     expect(me.body.user).toMatchObject({ email: OWNER_EMAIL, name: "Mustafa" });
   });
 
+  it("can disable secure session cookies for plain-HTTP deployments", async () => {
+    const insecureDirectory = mkdtempSync(join(tmpdir(), "veritygate-insecure-cookie-"));
+    const insecureApp = createApp({
+      databasePath: join(insecureDirectory, "test.db"),
+      clientDist: join(insecureDirectory, "no-client"),
+      sessionCookieSecure: false
+    });
+    createOwnerAccount(insecureApp.db, { email: OWNER_EMAIL, name: "Mustafa", password: OWNER_PASSWORD });
+    const insecureServer = insecureApp.app.listen(0, "127.0.0.1");
+    await new Promise<void>((resolve) => insecureServer.once("listening", resolve));
+
+    try {
+      const port = (insecureServer.address() as AddressInfo).port;
+      const response = await fetch(`http://127.0.0.1:${port}/api/auth/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: OWNER_EMAIL, password: OWNER_PASSWORD })
+      });
+      expect(response.status).toBe(200);
+      const setCookie = response.headers.get("set-cookie");
+      expect(setCookie).toContain("HttpOnly");
+      expect(setCookie).not.toContain("Secure");
+      expect(setCookie).toContain("SameSite=Lax");
+    } finally {
+      await new Promise<void>((resolve) => insecureServer.close(() => resolve()));
+      insecureApp.db.close();
+      rmSync(insecureDirectory, { recursive: true, force: true });
+    }
+  });
+
   it("requires a session for commands and reads", async () => {
     expect((await api("/api/projects")).status).toBe(401);
     expect((await api("/api/commands", { method: "POST", body: JSON.stringify({}) })).status).toBe(401);

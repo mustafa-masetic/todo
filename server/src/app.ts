@@ -44,6 +44,7 @@ interface AuthedRequest extends Request {
 interface CreateAppOptions {
   databasePath?: string;
   clientDist?: string;
+  sessionCookieSecure?: boolean;
 }
 
 const LOGIN_WINDOW_MS = 10 * 60 * 1000;
@@ -175,10 +176,20 @@ function routeParam(value: string | string[] | undefined): string {
   return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
 }
 
+function booleanEnvironmentSetting(name: string, defaultValue: boolean): boolean {
+  const raw = process.env[name];
+  if (raw === undefined || raw.trim() === "") return defaultValue;
+  const normalized = raw.trim().toLowerCase();
+  if (["1", "true", "yes", "on"].includes(normalized)) return true;
+  if (["0", "false", "no", "off"].includes(normalized)) return false;
+  throw new Error(`${name} must be true or false.`);
+}
+
 export function createApp(options: CreateAppOptions = {}) {
   const db = openDatabase(options.databasePath);
   const app = express();
   const loginRateLimiter = new LoginRateLimiter();
+  const sessionCookieSecure = options.sessionCookieSecure ?? booleanEnvironmentSetting("SESSION_COOKIE_SECURE", true);
 
   app.disable("x-powered-by");
   app.use(express.json({ limit: "1mb" }));
@@ -228,7 +239,7 @@ export function createApp(options: CreateAppOptions = {}) {
     const session = createSession(db, credential.actor.id);
     res.cookie(SESSION_COOKIE, session.token, {
       httpOnly: true,
-      secure: true,
+      secure: sessionCookieSecure,
       sameSite: "lax",
       path: "/",
       expires: new Date(Date.now() + SESSION_TTL_MS)
@@ -241,7 +252,7 @@ export function createApp(options: CreateAppOptions = {}) {
   app.post("/api/auth/logout", (req: AuthedRequest, res) => {
     const token = typeof req.cookies?.[SESSION_COOKIE] === "string" ? req.cookies[SESSION_COOKIE] : undefined;
     destroySession(db, token);
-    res.clearCookie(SESSION_COOKIE, { httpOnly: true, secure: true, sameSite: "lax", path: "/" });
+    res.clearCookie(SESSION_COOKIE, { httpOnly: true, secure: sessionCookieSecure, sameSite: "lax", path: "/" });
     res.json({ ok: true });
   });
 

@@ -108,6 +108,11 @@ try {
   console.log("\n$ create owner through the setup command");
   runPnpm(["--filter", "server", "setup:owner", "--email", ownerEmail, "--name", "Verifier"], { env: appEnv });
 
+  console.log("\n$ verify idempotent owner provisioning");
+  runPnpm(["--filter", "server", "setup:owner", "--email", ownerEmail, "--name", "Verifier", "--ensure-owner"], {
+    env: { ...appEnv, OWNER_PASSWORD: "" }
+  });
+
   console.log(`\n$ start app on ${baseUrl}`);
   appProcess = spawn(process.execPath, ["server/dist/index.js"], {
     cwd: process.cwd(),

@@ -10,7 +10,7 @@ This repository is now the first VerityGate personal project/issue tracker, not 
 - `server` owns authentication, SQLite migrations, command persistence, and read queries. Domain writes use only `POST /api/commands`.
 - `client` owns presentation. It imports the domain package and runs `decide` before sending a command.
 - There is no registration route. Create the owner with `pnpm --filter server setup:owner`.
-- Do not edit `.github/workflows/`, the Dockerfiles, or `infra/` unless the owner explicitly asks. They are legacy deployment configuration and are known not to match this rebuild yet.
+- Do not edit `.github/workflows/`, the Dockerfiles, or `infra/` unless the owner explicitly asks. `deploy.yml` remains the legacy `main` deployment path; `deploy-staging-rebuild.yml` is the rebuild-only staging deployment path.
 
 ## Local commands
 

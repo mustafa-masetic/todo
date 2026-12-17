@@ -50,13 +50,13 @@ The compiled server serves both the API and `client/dist`.
 
 ## Owner setup inside the production container
 
-The existing deployment files are unchanged. Once they have been updated for this workspace and a server container is running, owner creation is the same command inside that container. For example, with the password supplied on standard input rather than in shell history:
+The deployment image includes the compiled setup command. Use `--ensure-owner` for idempotent provisioning: it creates the first global owner and exits successfully without changing anything when an owner already exists. Pass the password through the `OWNER_PASSWORD` environment variable, never as a command-line argument. With `OWNER_PASSWORD` exported in the shell:
 
 ```bash
-printf '%s' "$OWNER_PASSWORD" | docker compose exec -T todo-server node scripts/setup-owner.mjs --email owner@example.com --name "Owner"
+docker compose exec -T -e OWNER_PASSWORD todo-server node dist/setup-owner.js --ensure-owner --email owner@example.com --name "Owner"
 ```
 
-The command refuses to create a second global owner.
+Without `--ensure-owner`, the command refuses to create a second global owner.
 
 ## Seed data
 

@@ -1,4 +1,4 @@
-import { createOwnerAccount, validateOwnerPassword } from "./auth.js";
+import { createOwnerAccount, ownerExists, validateOwnerPassword } from "./auth.js";
 import { databasePathFromEnv, openDatabase } from "./db.js";
 
 function argumentValue(name: string): string | undefined {
@@ -24,22 +24,28 @@ async function main(): Promise<void> {
 
   const email = argumentValue("--email");
   const name = argumentValue("--name");
+  const ensureOwner = process.argv.includes("--ensure-owner");
   if (!email || !name) {
-    throw new Error("Usage: pnpm --filter server setup:owner --email <email> --name \"<name>\"");
+    throw new Error("Usage: pnpm --filter server setup:owner --email <email> --name \"<name>\" [--ensure-owner]");
   }
-
-  let password = process.env.OWNER_PASSWORD ?? "";
-  if (!password && !process.stdin.isTTY) {
-    password = await readStdin();
-  }
-  if (!password) {
-    throw new Error("Provide the password in OWNER_PASSWORD or pipe it on standard input.");
-  }
-  const passwordError = validateOwnerPassword(password);
-  if (passwordError) throw new Error(passwordError);
 
   const db = openDatabase(databasePathFromEnv());
   try {
+    if (ensureOwner && ownerExists(db)) {
+      console.log("An owner already exists; nothing to do.");
+      return;
+    }
+
+    let password = process.env.OWNER_PASSWORD ?? "";
+    if (!password && !process.stdin.isTTY) {
+      password = await readStdin();
+    }
+    if (!password) {
+      throw new Error("Provide the password in OWNER_PASSWORD or pipe it on standard input.");
+    }
+    const passwordError = validateOwnerPassword(password);
+    if (passwordError) throw new Error(passwordError);
+
     const account = createOwnerAccount(db, { email, name, password });
     console.log(`Owner created for ${account.email} as actor ${account.actor.id}.`);
   } finally {
