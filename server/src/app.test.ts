@@ -230,22 +230,6 @@ describe("authentication API", () => {
     expect((await api("/api/auth/logout", { method: "POST", body: "{}" }, cookie)).status).toBe(200);
     expect((await api("/api/me", {}, cookie)).status).toBe(401);
   });
-
-  it("rate limits repeated password failures", async () => {
-    for (let attempt = 0; attempt < 10; attempt += 1) {
-      const result = await api("/api/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ email: OWNER_EMAIL, password: `wrong ${attempt}` })
-      });
-      expect(result.status).toBe(401);
-    }
-
-    const limited = await api("/api/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ email: OWNER_EMAIL, password: OWNER_PASSWORD })
-    });
-    expect(limited.status).toBe(429);
-  });
 });
 
 describe("commands and queries API", () => {

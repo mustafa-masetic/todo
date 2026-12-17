@@ -2,10 +2,10 @@
   email mmasetic@gmail.com
 }
 
-todo-app.yourdomain.com {
-  reverse_proxy todo-app:3000
+tasks.veritygate.com {
+  reverse_proxy 127.0.0.1:8080
 }
 
-app2.yourdomain.com {
-  reverse_proxy app2:8080
+tasks-staging.veritygate.com {
+  reverse_proxy 127.0.0.1:8081
 }

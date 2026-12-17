@@ -72,37 +72,6 @@ interface CreateAppOptions {
   sessionCookieSecure?: boolean;
 }
 
-const LOGIN_WINDOW_MS = 10 * 60 * 1000;
-const LOGIN_MAX_FAILURES = 10;
-
-class LoginRateLimiter {
-  private readonly failures = new Map<string, { count: number; resetAt: number }>();
-
-  isLimited(key: string): boolean {
-    const current = this.failures.get(key);
-    if (!current) return false;
-    if (current.resetAt <= Date.now()) {
-      this.failures.delete(key);
-      return false;
-    }
-    return current.count >= LOGIN_MAX_FAILURES;
-  }
-
-  recordFailure(key: string): void {
-    const now = Date.now();
-    const current = this.failures.get(key);
-    if (!current || current.resetAt <= now) {
-      this.failures.set(key, { count: 1, resetAt: now + LOGIN_WINDOW_MS });
-      return;
-    }
-    current.count += 1;
-  }
-
-  clear(key: string): void {
-    this.failures.delete(key);
-  }
-}
-
 function publicUser(user: AuthenticatedUser) {
   return {
     id: user.actor.id,
@@ -553,7 +522,6 @@ export function createApp(options: CreateAppOptions = {}) {
   const db = openDatabase(databasePath);
   const attachmentsDirectory = options.attachmentsPath ?? attachmentsPathFromEnv(databasePath);
   const app = express();
-  const loginRateLimiter = new LoginRateLimiter();
   const sessionCookieSecure = options.sessionCookieSecure ?? booleanEnvironmentSetting("SESSION_COOKIE_SECURE", true);
 
   app.disable("x-powered-by");
@@ -577,29 +545,19 @@ export function createApp(options: CreateAppOptions = {}) {
   app.post("/api/auth/login", async (req, res) => {
     const email = normalizeEmail(req.body?.email);
     const password = String(req.body?.password ?? "");
-    const ipKey = `ip:${req.ip ?? "unknown"}`;
-    const emailKey = `email:${email || "missing"}`;
 
     if (!email || !password) {
       res.status(400).json({ message: "Email and password are required." });
-      return;
-    }
-    if (loginRateLimiter.isLimited(ipKey) || loginRateLimiter.isLimited(emailKey)) {
-      res.status(429).json({ message: "Too many sign-in attempts. Try again later." });
       return;
     }
 
     const credential = findPasswordCredential(db, email);
     const valid = credential ? await verifyPassword(password, credential.secretHash) : false;
     if (!credential || !valid) {
-      loginRateLimiter.recordFailure(ipKey);
-      loginRateLimiter.recordFailure(emailKey);
       res.status(401).json({ message: "Invalid credentials." });
       return;
     }
 
-    loginRateLimiter.clear(ipKey);
-    loginRateLimiter.clear(emailKey);
     markCredentialUsed(db, credential.credentialId);
     const session = createSession(db, credential.actor.id);
     res.cookie(SESSION_COOKIE, session.token, {
