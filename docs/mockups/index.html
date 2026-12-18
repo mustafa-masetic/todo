@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VerityGate Tasks mockups</title>
-<meta name="claude:search" content="Clickable mockups of a personal project and issue tracker: sign in, projects, an issue list with status filter and quick add, an issue detail with rendered markdown, checklists, comments and history, and a kanban board with drag and drop. Warm paper neutrals with teal actions and a purple review column, in light and dark.">
+<meta name="claude:search" content="Clickable mockups of a personal project and issue tracker: sign in, projects, an issue list with status filter and quick add, an issue detail with rendered markdown, checklists, comments and history, and a kanban board where whole cards are dragged onto a highlighted column, columns scroll on their own and a plus on each column opens a new issue dialog. Warm paper neutrals with teal actions and a purple review column, in light and dark.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Sen:wght@400..800&family=Space+Grotesk:wght@500;700&display=swap">
 <style>
@@ -157,16 +157,54 @@ svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke
 
 /* board */
 .board{display:grid;grid-template-columns:repeat(5,minmax(240px,1fr));gap:12px;overflow-x:auto;padding-bottom:12px;align-items:start}
-.col{background:color-mix(in srgb,var(--elevated) 55%,transparent);border:1px solid transparent;border-radius:12px;padding:10px;display:grid;gap:8px;min-height:240px;align-content:start;transition:background .15s,border-color .15s}
+.board{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(240px,1fr)}
+.col{background:color-mix(in srgb,var(--elevated) 55%,transparent);border:1.5px solid transparent;border-radius:12px;padding:10px 4px 10px 10px;display:flex;flex-direction:column;min-height:240px;max-height:calc(100vh - 250px);transition:background .12s,border-color .12s}
+.col .list{flex:1;overflow-y:auto;display:grid;gap:8px;align-content:start;padding:2px 6px 2px 0;scrollbar-width:thin;scrollbar-color:transparent transparent}
+.col .list.active,.col:hover .list{scrollbar-color:color-mix(in srgb,var(--muted) 55%,transparent) transparent}
+.chead .sp{flex:1}
+.ib{width:26px;height:26px;display:grid;place-items:center;border:0;border-radius:6px;background:none;color:var(--muted);cursor:pointer}
+.ib:hover,.ib[aria-expanded=true]{background:var(--elevated);color:var(--text)}
+.pop{position:fixed;z-index:60;min-width:230px;padding:6px;border-radius:10px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow-lg);display:grid}
+.pop button{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border:0;border-radius:7px;background:none;font-size:14px;font-weight:600;cursor:pointer;text-align:left}
+.pop button:hover{background:var(--elevated)}
+.pop .ck{margin-left:auto;color:var(--action)}
+.pop hr{border:0;border-top:1px solid var(--border);margin:6px 0}
+.hidden-cols{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--muted)}
+.hidden-cols button{height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--border);background:var(--surface);font-size:13px;font-weight:600;cursor:pointer}
+.hidden-cols button:hover{background:var(--elevated)}
+#niDlg{width:min(640px,calc(100% - 32px))}
+.nid{display:grid;gap:10px;padding:18px 18px 14px}
+.nid .row1{display:flex;align-items:center;gap:8px}
+.nid .ttl{flex:1;border:0;background:none;font:600 19px/1.3 "Space Grotesk",system-ui,sans-serif;outline:none;padding:0}
+.nid textarea{border:0;background:none;resize:vertical;min-height:80px;font-size:15px;outline:none;padding:0}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chp{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:999px;border:1px solid var(--border);background:var(--elevated);font-size:13px;font-weight:600;cursor:pointer}
+.chp:hover{border-color:var(--muted)}
+.chp .muted{font-weight:500}
+.nifoot{display:flex;align-items:center;gap:12px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--border)}
+.sw{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer}
+.sw input{appearance:none;width:32px;height:18px;border-radius:999px;background:var(--border);position:relative;cursor:pointer;margin:0;transition:background .15s}
+.sw input::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--surface);transition:transform .15s}
+.sw input:checked{background:var(--action)}.sw input:checked::after{transform:translateX(14px)}
+.lbls{display:flex;gap:6px;flex-wrap:wrap}
+.lbl{font-family:"JetBrains Mono";font-size:12px;padding:1px 8px;border-radius:999px;background:var(--elevated);color:var(--muted)}
+.kc .top{display:flex;align-items:center;justify-content:space-between}
+.pri{display:inline-flex;align-items:flex-end;gap:2px;height:12px;color:var(--muted)}
+.pri i{display:block;width:3px;border-radius:1px;background:currentColor;opacity:.3}
+.pri i.on{opacity:1}
+.pri.high{color:var(--danger)}
 .col.review{background:var(--identity-tint);border-color:color-mix(in srgb,var(--identity) 45%,transparent)}
-.col.over{border-color:var(--text);border-style:dashed}
-.chead{display:flex;align-items:center;gap:8px;padding:4px 4px 6px;font-weight:700;font-size:14px}
+.col.over{background:color-mix(in srgb,var(--action) 12%,transparent);border-color:var(--action)}
+.chead{flex:none;display:flex;align-items:center;gap:8px;padding:4px 4px 6px;font-weight:700;font-size:14px}
 .chead .n{font-family:"JetBrains Mono";font-weight:400;font-size:12px;color:var(--muted);margin-left:auto}
 .col.review .chead{color:var(--identity)}
-.col.review .sub{font-family:"JetBrains Mono";font-size:11.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--identity);padding:0 4px 4px}
-.kc{display:grid;gap:8px;padding:12px;cursor:grab;color:var(--text);transition:border-color .15s,box-shadow .2s}
-.kc:hover{border-color:var(--action);text-decoration:none}
-.kc.drag{opacity:.45}
+.col.review .sub{flex:none;font-family:"JetBrains Mono";font-size:11.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--identity);padding:0 4px 4px}
+.kc{display:grid;gap:8px;padding:12px;cursor:grab;color:var(--text);user-select:none;-webkit-user-drag:none;touch-action:none}
+.kc:hover{text-decoration:none}
+.kc.slot{background:transparent;box-shadow:none;border:1.5px dashed var(--border)}
+.kc.slot>*{visibility:hidden}
+.kc.ghost{position:fixed;z-index:100;pointer-events:none;margin:0;box-shadow:var(--shadow-lg);transform:scale(1.02)}
+body.dragging,body.dragging *{cursor:grabbing!important}
 .kc .t{font-weight:600;line-height:1.4}
 .kc .m{display:flex;justify-content:space-between;align-items:center;color:var(--muted)}
 .ph{height:4px;border-radius:2px;background:var(--text);opacity:.5}
@@ -269,6 +307,11 @@ body.shot .mock{display:none}
 </form>
 </dialog>
 
+<dialog id="niDlg" aria-label="New issue"><div class="nid">
+<div class="row1"><input class="ttl" id="niTitle" placeholder="Issue title" autocomplete="off"><button type="button" class="ib" id="niClose" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<textarea id="niDesc" placeholder="Add description… (markdown)"></textarea>
+<div class="chips" id="niChips"></div></div>
+<div class="nifoot"><label class="sw"><input type="checkbox" id="niMore">Create more</label><button class="btn primary" id="niCreate" disabled>Create issue</button></div></dialog>
 <dialog id="delDlg" aria-labelledby="delTitle">
 <form id="delForm" method="dialog">
 <div><div class="kicker" id="delKick">// delete</div><h2 id="delTitle" style="margin-top:6px">Delete</h2></div>
@@ -390,6 +433,7 @@ const now=()=>{const d=new Date();return 'Dec 17, '+String(d.getHours()).padStar
 
 const ic={
 plus:'<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+dots:'<svg class="i" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>',
 list:'<svg class="i" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
 board:'<svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="11" rx="1"/></svg>',
 edit:'<svg class="i" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
@@ -518,13 +562,19 @@ const side=`<aside class="side"><div class="card props">
 <div class="card"><h3>History</h3><ul class="hist">${i.hist.slice().reverse().map(h=>`<li><span class="dotc"></span><div><b>${h.w}</b> ${esc(h.a)}<time>${h.at}</time></div></li>`).join('')}</ul></div></aside>`;
 return nav(crumbsFor(p,i.key))+`<main class="wrap"><div class="detail"><div>${main}${editing?'':comments}</div>${side}</div></main>`}
 
+let hiddenCols=new Set(),recency=false,colScroll={};
+const PR=[['none','No priority'],['urgent','Urgent'],['high','High'],['medium','Medium'],['low','Low']],LB=['Design','Operations','Frontend','Infra','Security'];
+function priHtml(p){if(!p||p==='none')return '';
+if(p==='urgent')return '<svg class="i" viewBox="0 0 24 24" style="color:var(--danger)"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+const n={low:1,medium:2,high:3}[p];return `<span class="pri ${p}">${[5,8,12].map((h,x)=>`<i class="${x<n?'on':''}" style="height:${h}px"></i>`).join('')}</span>`}
 function vBoard(k){const p=proj(k),is=pIssues(k);
-const cols=ST.map(([s,l])=>{const g=is.filter(i=>i.s===s).sort((a,b)=>b.n-a.n);
-return `<section class="col ${s==='review'?'review':''}" data-s="${s}" aria-label="${l}"><div class="chead">${sIcon(s)}${l}<span class="n">${g.length}</span></div>${s==='review'?'<div class="sub">waits for you</div>':''}
-${g.map(i=>`<a class="card kc" draggable="true" data-k="${i.key}" href="#${i.key.toLowerCase()}"><span class="mono muted">${i.key}</span><span class="t">${esc(i.t)}</span><span class="m">${progHtml(i.b)}<span class="mono">${i.u}</span></span></a>`).join('')}</section>`}).join('');
-return nav(crumbsFor(p))+`<main class="wrap" style="max-width:1440px">${phead(p,'board')}<div class="board">${cols}</div><p class="hint">Drag a card to another column to change its status.</p></main>`}
+const cols=ST.filter(([s])=>!hiddenCols.has(s)).map(([s,l])=>{const g=is.filter(i=>i.s===s).sort(s==='done'&&recency?(a,b)=>(b.doneAt||0)-(a.doneAt||0)||b.n-a.n:(a,b)=>b.n-a.n);
+return `<section class="col ${s==='review'?'review':''}" data-s="${s}" aria-label="${l}"><div class="chead">${sIcon(s)}${l}<span class="n" style="margin-left:0">${g.length}</span><span class="sp"></span><button class="ib" data-cmenu="${s}" aria-label="${l} column options" aria-expanded="false">${ic.dots}</button><button class="ib" data-cadd="${s}" aria-label="New issue in ${l}">${ic.plus}</button></div>${s==='review'?'<div class="sub">waits for you</div>':''}
+<div class="list" data-s="${s}">${g.map(i=>`<a class="card kc" draggable="false" data-k="${i.key}" href="#${i.key.toLowerCase()}"><span class="top"><span class="mono muted">${i.key}</span>${priHtml(i.pr)}</span><span class="t">${esc(i.t)}</span>${i.lb&&i.lb.length?`<span class="lbls">${i.lb.map(x=>`<span class="lbl">${x}</span>`).join('')}</span>`:''}<span class="m">${progHtml(i.b)}<span class="mono">${i.u}</span></span></a>`).join('')}</div></section>`}).join('');
+const hid=hiddenCols.size?`<div class="hidden-cols">Hidden columns:${[...hiddenCols].map(s=>`<button data-cshow="${s}">${LBL[s]} · show</button>`).join('')}</div>`:'';
+return nav(crumbsFor(p))+`<main class="wrap" style="max-width:1440px">${phead(p,'board')}<div class="board">${cols}</div>${hid}<p class="hint">Grab any card and drop it on another column to change its status. Use + on a column to add an issue there.</p></main>`}
 
-function move(i,s){if(i.s===s)return;i.hist.push({w:'Mustafa',a:`moved it from ${LBL[i.s]} to ${LBL[s]}`,at:now()});i.s=s;i.u='Dec 17'}
+function move(i,s){if(i.s===s)return;if(s==='done')i.doneAt=Date.now();i.hist.push({w:'Mustafa',a:`moved it from ${LBL[i.s]} to ${LBL[s]}`,at:now()});i.s=s;i.u='Dec 17'}
 
 function render(){const h=(location.hash||'#sign-in').slice(1);let v,m;
 const pk=projects.map(p=>p.key.toLowerCase());
@@ -584,9 +634,7 @@ document.querySelectorAll('#body input[data-ci]').forEach(cb=>cb.addEventListene
 i.b=i.b.split('\n').map(l=>{if(/^- \[[ x]\] /.test(l)&&++c===idx){i.hist.push({w:'Mustafa',a:`${cb.checked?'checked':'unchecked'} "${l.slice(6)}"`,at:now()});return '- ['+(cb.checked?'x':' ')+'] '+l.slice(6)}return l}).join('\n');render()}));
 $('#stSel')?.addEventListener('change',e=>{const i=issues.find(x=>x.key===h.toUpperCase());move(i,e.target.value);render()});
 $('#cmForm')?.addEventListener('submit',e=>{e.preventDefault();const b=$('#cmB').value.trim();if(!b)return;const i=issues.find(x=>x.key===h.toUpperCase());i.comments.push({w:'Mustafa',at:now(),b});i.hist.push({w:'Mustafa',a:'commented',at:now()});render()});
-document.querySelectorAll('.kc').forEach(c=>{c.addEventListener('dragstart',e=>{dragKey=c.dataset.k;c.classList.add('drag');e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',dragKey)});c.addEventListener('dragend',()=>c.classList.remove('drag'))});
-document.querySelectorAll('.col').forEach(col=>{col.addEventListener('dragover',e=>{e.preventDefault();col.classList.add('over')});col.addEventListener('dragleave',e=>{if(!col.contains(e.relatedTarget))col.classList.remove('over')});
-col.addEventListener('drop',e=>{e.preventDefault();col.classList.remove('over');const i=issues.find(x=>x.key===dragKey);if(i)move(i,col.dataset.s);dragKey=null;render()})})}
+document.querySelectorAll('.col .list').forEach(l=>{l.scrollTop=colScroll[l.dataset.s]||0;let t;l.addEventListener('scroll',()=>{colScroll[l.dataset.s]=l.scrollTop;l.classList.add('active');clearTimeout(t);t=setTimeout(()=>l.classList.remove('active'),900)})})}
 
 $('#npName').addEventListener('input',e=>{const k=e.target.value.split(/\s+/).filter(Boolean).map(w=>w[0]).join('').toUpperCase().slice(0,4)||'VB';$('#npKey').value=k;$('#npEx').textContent=k+'-1'});
 $('#npKey').addEventListener('input',e=>{$('#npEx').textContent=(e.target.value.toUpperCase()||'VB')+'-1'});
@@ -611,6 +659,56 @@ $('#theme').addEventListener('click',()=>setT(root.dataset.theme==='dark'?'light
 new MutationObserver(()=>{$('#theme').textContent=root.dataset.theme==='dark'?'Light':'Dark'}).observe(root,{attributes:true,attributeFilter:['data-theme']});
 if(new URLSearchParams(location.search).has('shot'))document.body.classList.add('shot');
 addEventListener('hashchange',()=>{editing=false;render();scrollTo(0,0)});
+
+/* board: pointer drag, column menu, new issue dialog */
+let press=null,drag=null,justDragged=false,pop=null,nv=null;
+const curProj=()=>{const h=location.hash.slice(1);return h.endsWith('-board')?h.slice(0,-6).toUpperCase():null};
+document.addEventListener('pointerdown',e=>{const c=e.target.closest('.kc');if(!c||e.button!==0)return;press={c,x:e.clientX,y:e.clientY,r:c.getBoundingClientRect()}});
+document.addEventListener('pointermove',e=>{if(!press)return;
+if(!drag){if(Math.hypot(e.clientX-press.x,e.clientY-press.y)<5)return;
+const g=press.c.cloneNode(true);g.classList.add('ghost');g.style.width=press.r.width+'px';document.body.appendChild(g);
+press.c.classList.add('slot');document.body.classList.add('dragging');
+drag={g,from:press.c.closest('.col').dataset.s,dx:press.x-press.r.left,dy:press.y-press.r.top,over:null}}
+drag.g.style.left=(e.clientX-drag.dx)+'px';drag.g.style.top=(e.clientY-drag.dy)+'px';
+const el=document.elementFromPoint(e.clientX,e.clientY),t=el&&el.closest('.col');const ok=t&&t.dataset.s!==drag.from?t:null;
+if(ok!==drag.over){drag.over&&drag.over.classList.remove('over');ok&&ok.classList.add('over');drag.over=ok}});
+function endDrag(commit){if(drag){justDragged=true;setTimeout(()=>justDragged=false,0);
+if(commit&&drag.over){const i=issues.find(x=>x.key===press.c.dataset.k);move(i,drag.over.dataset.s)}
+drag.g.remove();document.body.classList.remove('dragging');drag=null;render()}press=null}
+document.addEventListener('pointerup',()=>endDrag(true));
+document.addEventListener('click',e=>{if(justDragged&&e.target.closest('.kc'))e.preventDefault()},true);
+function closePop(){if(pop){pop.el.remove();pop.btn.setAttribute('aria-expanded','false');pop=null}}
+function openPop(btn,html,onPick,host){closePop();const el=document.createElement('div');el.className='pop';el.innerHTML=html;(host||document.body).appendChild(el);
+const r=btn.getBoundingClientRect();el.style.top=(r.bottom+6)+'px';el.style.left=Math.max(12,Math.min(r.left,innerWidth-el.offsetWidth-12))+'px';
+btn.setAttribute('aria-expanded','true');pop={el,btn};el.addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)onPick(b.dataset.v)})}
+const ck='<span class="ck">✓</span>';
+document.addEventListener('click',e=>{
+const m=e.target.closest('[data-cmenu]'),a=e.target.closest('[data-cadd]'),sh=e.target.closest('[data-cshow]');
+if(pop&&!e.target.closest('.pop')&&e.target.closest('[data-cmenu],[data-chip]')!==pop.btn)closePop();
+if(m){if(pop&&pop.btn===m){closePop();return}const s=m.dataset.cmenu;
+openPop(m,`<button data-v="hide">Hide column</button>${s==='done'?`<hr><button data-v="recency">Order completed by recency${recency?ck:''}</button>`:''}`,v=>{
+if(v==='hide')hiddenCols.add(s);else recency=!recency;closePop();render()})}
+if(a)openNew(a.dataset.cadd);
+if(sh){hiddenCols.delete(sh.dataset.cshow);render()}});
+function niChips(){$('#niChips').innerHTML=`<button type="button" class="chp" data-chip="s">${sIcon(nv.s)}${LBL[nv.s]}</button><button type="button" class="chp" data-chip="p">${nv.p==='none'?'<span class="muted">Priority</span>':priHtml(nv.p)+PR.find(x=>x[0]===nv.p)[1]}</button><button type="button" class="chp" data-chip="l"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/></svg>${nv.l.length?nv.l.join(', '):'<span class="muted">Labels</span>'}</button>`}
+function openNew(s){nv={s,p:'none',l:[]};$('#niTitle').value='';$('#niDesc').value='';$('#niCreate').disabled=true;niChips();$('#niDlg').showModal();$('#niTitle').focus()}
+$('#niChips').addEventListener('click',e=>{const b=e.target.closest('[data-chip]');if(!b)return;e.stopPropagation();if(pop&&pop.btn===b){closePop();return}const k=b.dataset.chip;
+let html='';if(k==='s')html=ST.map(([v,l])=>`<button data-v="${v}">${sIcon(v)}${l}${nv.s===v?ck:''}</button>`).join('');
+if(k==='p')html=PR.map(([v,l])=>`<button data-v="${v}">${priHtml(v)||'<span class="mono muted">—</span>'}${l}${nv.p===v?ck:''}</button>`).join('');
+if(k==='l')html=LB.map(v=>`<button data-v="${v}">${v}${nv.l.includes(v)?ck:''}</button>`).join('');
+openPop(b,html,v=>{if(k==='s')nv.s=v;if(k==='p')nv.p=v;if(k==='l')nv.l=nv.l.includes(v)?nv.l.filter(x=>x!==v):[...nv.l,v];closePop();niChips();if(k==='l')$('#niDlg [data-chip=l]').click()},$('#niDlg'))});
+$('#niDlg').addEventListener('click',e=>{if(pop&&!e.target.closest('.pop,[data-chip]'))closePop()});
+$('#niDlg').addEventListener('cancel',e=>{if(pop){e.preventDefault();closePop()}});
+$('#niDlg').addEventListener('close',closePop);
+$('#niTitle').addEventListener('input',()=>$('#niCreate').disabled=!$('#niTitle').value.trim());
+function niCreate(){const t=$('#niTitle').value.trim(),k=curProj();if(!t||!k)return;const p=proj(k),n=p.next++;
+issues.push({n,p:k,key:k+'-'+n,s:nv.s,t,b:$('#niDesc').value,u:'Dec 18',pr:nv.p,lb:nv.l,comments:[],hist:[{w:'Mustafa',a:'created the issue',at:now()}],doneAt:nv.s==='done'?Date.now():0});
+render();if($('#niMore').checked){$('#niTitle').value='';$('#niDesc').value='';$('#niCreate').disabled=true;$('#niTitle').focus()}else $('#niDlg').close()}
+$('#niCreate').onclick=niCreate;
+$('#niTitle').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();niCreate()}});
+$('#niDlg').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))niCreate()});
+$('#niClose').onclick=()=>$('#niDlg').close();
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(drag)endDrag(false);else if(pop&&!$('#niDlg').open)closePop()}});
 render();
 }
 </script>
